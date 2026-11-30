@@ -143,7 +143,7 @@ export class WarshipSelectionController implements Controller {
     const myPlayer = this.game.myPlayer();
     if (!myPlayer) return [];
     return this.game
-      .units(UnitType.Warship)
+      .units(UnitType.Warship, UnitType.FighterJet)
       .filter(
         (unit) =>
           unit.isActive() &&
@@ -160,9 +160,9 @@ export class WarshipSelectionController implements Controller {
 
   /**
    * Resolve a left-click in the world:
-   *  - multi-selected warships present + clicked water → move them all
-   *  - single selected warship + clicked water → move it, then deselect
-   *  - otherwise → if there's a nearby warship, select the closest one
+   *  - multi-selected warships/jets present → move them all (jets fly anywhere; ships need water)
+   *  - single selected warship/jet → move it, then deselect
+   *  - otherwise → if there's a nearby warship or fighter jet, select the closest one
    */
   private onMouseUp(
     event: MouseUpEvent,
@@ -177,12 +177,18 @@ export class WarshipSelectionController implements Controller {
       if (!this.game.isValidCoord(cell.x, cell.y)) return;
       clickRef = this.game.ref(cell.x, cell.y);
     }
-    if (!this.game.isWater(clickRef)) return;
+
+    const isWater = this.game.isWater(clickRef);
 
     if (this.multiSelectedWarships.length > 0) {
       const myPlayer = this.game.myPlayer();
       const activeIds = this.multiSelectedWarships
-        .filter((u) => u.isActive() && u.owner() === myPlayer)
+        .filter(
+          (u) =>
+            u.isActive() &&
+            u.owner() === myPlayer &&
+            (u.type() === UnitType.FighterJet || isWater),
+        )
         .map((u) => u.id());
 
       if (activeIds.length > 0) {
@@ -193,16 +199,21 @@ export class WarshipSelectionController implements Controller {
     }
 
     if (this.selectedUnit) {
-      this.eventBus.emit(
-        new MoveWarshipIntentEvent([this.selectedUnit.id()], clickRef),
-      );
+      if (this.selectedUnit.type() === UnitType.FighterJet || isWater) {
+        this.eventBus.emit(
+          new MoveWarshipIntentEvent([this.selectedUnit.id()], clickRef),
+        );
+      }
       this.eventBus.emit(new UnitSelectionEvent(this.selectedUnit, false));
       return;
     }
 
     nearbyWarships ??= this.findWarshipsNearCell(clickRef);
-    if (nearbyWarships.length > 0) {
-      this.eventBus.emit(new UnitSelectionEvent(nearbyWarships[0], true));
+    const selectable = nearbyWarships.filter(
+      (u) => u.type() === UnitType.FighterJet || isWater,
+    );
+    if (selectable.length > 0) {
+      this.eventBus.emit(new UnitSelectionEvent(selectable[0], true));
     }
   }
 

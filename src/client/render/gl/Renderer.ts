@@ -39,6 +39,7 @@ import { CrosshairPass } from "./passes/CrosshairPass";
 import { DefenseCoveragePass } from "./passes/DefenseCoveragePass";
 import { FalloutBloomPass } from "./passes/FalloutBloomPass";
 import { FalloutLightPass } from "./passes/FalloutLightPass";
+import { type FogOfWarData, FogOfWarPass } from "./passes/FogOfWarPass";
 import { FxPass } from "./passes/fx-pass";
 import { LightmapPass } from "./passes/LightmapPass";
 import { MapLayerPass } from "./passes/MapLayerPass";
@@ -89,10 +90,14 @@ import { HeatManager } from "./utils/HeatManager";
 /** Ghost types that trigger SAM radius overlay (matches upstream SAMRadiusLayer). */
 const SAM_RADIUS_GHOST_TYPES = new Set([
   "Missile Silo",
+  "Tactical Launcher",
   "SAM Launcher",
   "City",
   "Atom Bomb",
   "Hydrogen Bomb",
+  "Cruise Missile",
+  "EMP Missile",
+  "Bunker Buster",
 ]);
 
 /** Subset for build-button hover — excludes City/Silo (SAM radii irrelevant). */
@@ -100,6 +105,9 @@ const SAM_RADIUS_HIGHLIGHT_TYPES = new Set([
   "SAM Launcher",
   "Atom Bomb",
   "Hydrogen Bomb",
+  "Cruise Missile",
+  "EMP Missile",
+  "Bunker Buster",
 ]);
 
 const GRID_VIEW_KEY = "renderer:grid_view_enabled";
@@ -149,6 +157,7 @@ export class GPURenderer {
   private coordinateGridPass: CoordinateGridPass;
   private spawnOverlayPass: SpawnOverlayPass;
   private smallPlayerGlowPass: SmallPlayerGlowPass;
+  private fogOfWarPass: FogOfWarPass;
   private inSpawnPhase = false;
 
   // Map-layer passes keyed by layer id, drawn between terrain and territory.
@@ -469,6 +478,8 @@ export class GPURenderer {
       this.res.tileTex,
       this.settings.smallPlayerGlow,
     );
+
+    this.fogOfWarPass = new FogOfWarPass(gl, mapW, mapH, this.res.tileTex);
 
     // --- Trail (needs trailTex, paletteTex, effectTex) ---
     this.trailPass = new TrailPass(
@@ -970,7 +981,11 @@ export class GPURenderer {
     const posts: { x: number; y: number; ownerID: number }[] = [];
     const w = this.mapW;
     for (const u of units.values()) {
-      if (u.unitType === "Defense Post" && !u.underConstruction && u.isActive) {
+      if (
+        (u.unitType === "Defense Post" || u.unitType === "Trench") &&
+        !u.underConstruction &&
+        u.isActive
+      ) {
         posts.push({
           x: u.pos % w,
           y: (u.pos - (u.pos % w)) / w,
@@ -1100,6 +1115,10 @@ export class GPURenderer {
 
   updateSmallPlayerGlow(set: Uint8Array | null): void {
     this.smallPlayerGlowPass.update(set);
+  }
+
+  updateFogOfWar(data: FogOfWarData | null): void {
+    this.fogOfWarPass.update(data);
   }
 
   // ---------------------------------------------------------------------------
@@ -1360,6 +1379,9 @@ export class GPURenderer {
     this.spawnOverlayPass.draw(cam);
     if (pe.borderStamp) this.borderStampPass.draw(cam);
     if (pe.railroad) this.railroadPass.draw(cam, zoom);
+    // Fog of War shrouds unrevealed enemy territories/borders/rails while keeping
+    // friendly/recon units, structures, and missiles crisp on top.
+    this.fogOfWarPass.draw(cam);
     if (pe.unit) this.unitPass.drawGround(cam);
     if (pe.falloutBloom) this.bloomPass.draw(cam, this.frameTick);
     this.samRadiusPass.draw(cam);
@@ -1500,6 +1522,7 @@ export class GPURenderer {
     this.coordinateGridPass.dispose();
     this.spawnOverlayPass.dispose();
     this.smallPlayerGlowPass.dispose();
+    this.fogOfWarPass.dispose();
     this.railroadPass.dispose();
     this.rangeCirclePass.dispose();
     this.samRadiusPass.dispose();

@@ -27,7 +27,26 @@ const INTERCEPTED_UNIT_TRANSLATION_KEYS: Partial<Record<UnitType, string>> = {
   [UnitType.AtomBomb]: "unit_type.atom_bomb",
   [UnitType.HydrogenBomb]: "unit_type.hydrogen_bomb",
   [UnitType.MIRVWarhead]: "unit_type.mirv",
+  [UnitType.CruiseMissile]: "unit_type.cruise_missile",
+  [UnitType.EMPMissile]: "unit_type.emp_missile",
+  [UnitType.BunkerBuster]: "unit_type.bunker_buster",
+  [UnitType.SpyBalloon]: "unit_type.spy_balloon",
+  [UnitType.ReconDrone]: "unit_type.recon_drone",
 };
+
+const MISSILE_INTERCEPT_WHITELIST: readonly UnitType[] = [
+  UnitType.AtomBomb,
+  UnitType.HydrogenBomb,
+  UnitType.MIRVWarhead,
+  UnitType.CruiseMissile,
+  UnitType.EMPMissile,
+  UnitType.BunkerBuster,
+];
+
+const AIR_RECON_INTERCEPT_WHITELIST: readonly UnitType[] = [
+  UnitType.SpyBalloon,
+  UnitType.ReconDrone,
+];
 
 export class SAMMissileExecution implements Execution {
   private active = true;
@@ -59,31 +78,28 @@ export class SAMMissileExecution implements Execution {
       this.active = false;
       return;
     }
-    // The MIRV carrier itself can't be intercepted, only its warheads
-    const nukesWhitelist = [
-      UnitType.AtomBomb,
-      UnitType.HydrogenBomb,
-      UnitType.MIRVWarhead,
-    ];
+    // The MIRV carrier itself can't be intercepted, only its warheads, tactical missiles, and high-altitude recon
+    const isMissile = MISSILE_INTERCEPT_WHITELIST.includes(this.target.type());
+    const isAirRecon = AIR_RECON_INTERCEPT_WHITELIST.includes(
+      this.target.type(),
+    );
     if (
       !this.target.isActive() ||
       !this.ownerUnit.isActive() ||
       this.target.owner() === this.SAMMissile.owner() ||
-      !nukesWhitelist.includes(this.target.type())
+      (!isMissile && !isAirRecon)
     ) {
-      // Clear the flag so other SAMs can re-target this nuke
-      if (this.target.isActive()) {
+      // Clear the flag so other SAMs can re-target this missile
+      if (this.target.isActive() && isMissile) {
         this.target.setTargetedBySAM(false);
       }
       this.SAMMissile.delete(false);
       this.active = false;
       return;
     }
+    const aimTile = isAirRecon ? this.target.tile() : this.targetTile;
     for (let i = 0; i < this.speed; i++) {
-      const result = this.pathFinder.next(
-        this.SAMMissile.tile(),
-        this.targetTile,
-      );
+      const result = this.pathFinder.next(this.SAMMissile.tile(), aimTile);
       if (result.status === PathStatus.COMPLETE) {
         this.mg.displayMessage(
           "events_display.missile_intercepted",
@@ -100,10 +116,12 @@ export class SAMMissileExecution implements Execution {
         this.target.delete(true, this._owner);
         this.SAMMissile.delete(false);
 
-        // Record stats
-        this.mg
-          .stats()
-          .bombIntercept(this._owner, this.target.type() as NukeType, 1);
+        // Record stats for missile intercepts
+        if (isMissile) {
+          this.mg
+            .stats()
+            .bombIntercept(this._owner, this.target.type() as NukeType, 1);
+        }
         return;
       } else if (result.status === PathStatus.NEXT) {
         this.SAMMissile.move(result.node);

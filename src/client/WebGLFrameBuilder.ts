@@ -38,10 +38,18 @@ import {
 } from "./render/gl/utils/PlayerPalette";
 import {
   UT_ATOM_BOMB,
+  UT_BUNKER_BUSTER,
+  UT_CRUISE_MISSILE,
+  UT_EMP_MISSILE,
   UT_HYDROGEN_BOMB,
   UT_MIRV_WARHEAD,
 } from "./render/types/UnitType";
 import type { GameView, PlayerView } from "./view";
+import {
+  computeFogSnapshot,
+  isPointVisibleInFog,
+  isUnitVisibleInFog,
+} from "./view/FogOfWar";
 
 // A human player counts as "small" (and glows) at or below this fraction of the
 // map; the glow is suppressed for a grace window after the game starts.
@@ -65,6 +73,9 @@ const UNIT_TYPE_TO_NUKE_TYPE: Readonly<Record<string, NukeExplosionType>> = {
   [UT_ATOM_BOMB]: "atom",
   [UT_HYDROGEN_BOMB]: "hydro",
   [UT_MIRV_WARHEAD]: "mirvWarhead",
+  [UT_CRUISE_MISSILE]: "atom",
+  [UT_EMP_MISSILE]: "atom",
+  [UT_BUNKER_BUSTER]: "atom",
 };
 
 function toRgb01(s: string): [number, number, number] | null {
@@ -276,7 +287,41 @@ export class WebGLFrameBuilder {
     this.syncTerrainDeltas(gameView);
     this.syncNukeImpacts(gameView);
     this.resolveDeadUnitExplosions(gameView);
-    uploadFrameData(this.view, gameView.frameData());
+
+    const fog = computeFogSnapshot(gameView);
+    this.view.updateFogOfWar(fog?.gpuData ?? null);
+
+    const rawFrame = gameView.frameData();
+    // Filter enemy Spies (stealth) and, when Fog of War is active, filter
+    // unrevealed enemy units, structures, and player name labels.
+    const visibleUnits = new Map<number, UnitState>();
+    for (const [id, u] of rawFrame.units) {
+      if (isUnitVisibleInFog(u, gameView, fog, this.localPlayerSmallID)) {
+        visibleUnits.set(id, u);
+      }
+    }
+
+    if (fog !== null) {
+      const visibleNames = new Map(rawFrame.names);
+      for (const [playerId, entry] of rawFrame.names) {
+        const p = gameView.player(playerId);
+        if (p && fog.friendlySet.has(p.smallID())) continue;
+        if (!isPointVisibleInFog(entry.x, entry.y, gameView, fog)) {
+          visibleNames.delete(playerId);
+        }
+      }
+      uploadFrameData(this.view, {
+        ...rawFrame,
+        units: visibleUnits,
+        names: visibleNames,
+        structuresDirty: true,
+      });
+    } else {
+      uploadFrameData(this.view, {
+        ...rawFrame,
+        units: visibleUnits,
+      });
+    }
   }
 
   /**

@@ -37,6 +37,8 @@ export interface AttackLogicInput {
   } | null;
   /** A defense post owned by the defender is in range of the tile. */
   defenderHasDefensePost: boolean;
+  /** A fortified trench owned by the defender is in range of the tile. */
+  defenderHasTrench?: boolean;
   /** Fraction of land tiles with fallout, or null if the tile has no fallout. */
   falloutRatio: number | null;
   /** Tiles on the attack front this tick (plus jitter); fixed for the tick. */
@@ -156,6 +158,14 @@ export class EngineConfig extends Config {
 
   defensePostSpeedBonus(): number {
     return 3;
+  }
+
+  trenchDefenseBonus(): number {
+    return 7;
+  }
+
+  trenchSpeedBonus(): number {
+    return 4.5;
   }
 
   playerTeams(): TeamCountConfig {
@@ -397,12 +407,49 @@ export class EngineConfig extends Config {
           UnitType.Factory,
           UnitType.Port,
         );
+      case UnitType.TacticalLauncher:
+        return this.costWrapper(() => 350_000, UnitType.TacticalLauncher);
+      case UnitType.Airport:
+        return this.costWrapper(
+          (numUnits: number) => Math.min(1_200_000, pow2(numUnits) * 150_000),
+          UnitType.Airport,
+        );
+      case UnitType.Trench:
+        return this.costWrapper(
+          (numUnits: number) => Math.min(100_000, 20_000 + numUnits * 15_000),
+          UnitType.Trench,
+        );
+      case UnitType.EWStation:
+        return this.costWrapper(
+          (numUnits: number) => Math.min(1_200_000, (numUnits + 1) * 300_000),
+          UnitType.EWStation,
+        );
+      case UnitType.CruiseMissile:
+        return this.costWrapper(() => 150_000, UnitType.CruiseMissile);
+      case UnitType.EMPMissile:
+        return this.costWrapper(() => 300_000, UnitType.EMPMissile);
+      case UnitType.BunkerBuster:
+        return this.costWrapper(() => 250_000, UnitType.BunkerBuster);
+      case UnitType.FighterJet:
+        return this.costWrapper(
+          (numUnits: number) => Math.min(800_000, (numUnits + 1) * 200_000),
+          UnitType.FighterJet,
+        );
+      case UnitType.ReconDrone:
+        return this.costWrapper(() => 60_000, UnitType.ReconDrone);
+      case UnitType.SpyBalloon:
+        return this.costWrapper(() => 40_000, UnitType.SpyBalloon);
+      case UnitType.Satellite:
+        return this.costWrapper(() => 500_000, UnitType.Satellite);
+      case UnitType.Spy:
+        return this.costWrapper(() => 120_000, UnitType.Spy);
       case UnitType.TransportShip:
       case UnitType.Shell:
       case UnitType.SAMMissile:
       case UnitType.MIRVWarhead:
       case UnitType.TradeShip:
       case UnitType.Train:
+      case UnitType.CargoPlane:
         return () => 0n;
       default:
         assertNever(type);
@@ -535,9 +582,14 @@ export class EngineConfig extends Config {
     const { attackTroops, attacker, defender } = input;
     let { mag, tileCost } = terrainAttackBase(input.terrain);
 
-    if (defender !== null && input.defenderHasDefensePost) {
-      mag *= this.defensePostDefenseBonus();
-      tileCost *= this.defensePostSpeedBonus();
+    if (defender !== null) {
+      if (input.defenderHasTrench) {
+        mag *= this.trenchDefenseBonus();
+        tileCost *= this.trenchSpeedBonus();
+      } else if (input.defenderHasDefensePost) {
+        mag *= this.defensePostDefenseBonus();
+        tileCost *= this.defensePostSpeedBonus();
+      }
     }
     if (input.falloutRatio !== null) {
       const fallout = this.falloutDefenseModifier(input.falloutRatio);
@@ -695,6 +747,12 @@ export class EngineConfig extends Config {
         return 15;
       case UnitType.MIRVWarhead:
         return 22;
+      case UnitType.CruiseMissile:
+        return 18;
+      case UnitType.EMPMissile:
+        return 14;
+      case UnitType.BunkerBuster:
+        return 13;
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }
@@ -828,5 +886,91 @@ export class EngineConfig extends Config {
 
   defensePostTargettingRange(): number {
     return 75;
+  }
+
+  // --- Modern Warfare & Intel Ops tunables ---
+
+  cargoPlaneGold(dist: number, player: PlayerLike): Gold {
+    const baseGold = 45_000 + 85 * dist;
+    return BigInt(Math.floor(baseGold * this.goldMultiplierFor(player)));
+  }
+
+  cargoPlaneSpawnRate(
+    rejections: number,
+    numCargoPlanes: number,
+    playerAirportLevels: number,
+  ): number {
+    const rejectionModifier = 1 / (rejections + 1);
+    const boost = this.smallEconomySpawnBoost(playerAirportLevels);
+    const saturation = Math.max(
+      0.25,
+      1 - sigmoid(numCargoPlanes, Math.LN2 / 40, 200),
+    );
+    const base = 95 / (boost * boost);
+    return Math.max(1, Math.floor((base * rejectionModifier) / saturation));
+  }
+
+  cargoPlaneSpeed(): number {
+    return 2; // tiles per tick
+  }
+
+  fighterJetSpeed(): number {
+    return 3; // fast interceptor
+  }
+
+  fighterJetPatrolRange(): number {
+    return 85;
+  }
+
+  fighterJetTargetingRange(): number {
+    return 95;
+  }
+
+  fighterJetAttackRate(): number {
+    return 12; // ticks between bursts
+  }
+
+  fighterJetDamage(): number {
+    return 180;
+  }
+
+  reconDroneSpeed(): number {
+    return 3;
+  }
+
+  reconDroneDuration(): Tick {
+    return 60 * 10; // 60 seconds
+  }
+
+  spyBalloonSpeed(): number {
+    return 1; // slow high-altitude drift (moves every 2 ticks)
+  }
+
+  spyBalloonDuration(): Tick {
+    return 120 * 10; // 2 minutes
+  }
+
+  satelliteSpeed(): number {
+    return 4;
+  }
+
+  satelliteDuration(): Tick {
+    return 45 * 10; // 45 seconds orbital pass/loiter
+  }
+
+  spyDuration(): Tick {
+    return 45 * 10; // 45 seconds covert mission
+  }
+
+  spyGoldStealPerInterval(): number {
+    return 18_000; // stolen every 5 seconds while undetected
+  }
+
+  ewHackDuration(): Tick {
+    return 20; // 2 seconds inside EW range to hijack enemy drone
+  }
+
+  ewSpyDetectRange(): number {
+    return 55;
   }
 }

@@ -171,9 +171,63 @@ export class Config {
   SiloCooldown(): number {
     return 90;
   }
+  TacticalLauncherCooldown(): number {
+    return 50; // 5 seconds
+  }
 
   defensePostRange(): number {
     return 30;
+  }
+
+  trenchRange(): number {
+    return 14;
+  }
+
+  ewStationRange(): number {
+    return 55;
+  }
+
+  empDisableDuration(): Tick {
+    return 25 * 10; // 25 seconds
+  }
+
+  fogOfWar(): boolean {
+    return this._gameConfig.fogOfWar ?? false;
+  }
+
+  /** Vision radius in tiles for Fog of War rendering & intel checks. */
+  visionRadius(type: UnitType): number {
+    switch (type) {
+      case UnitType.Satellite:
+        return 135;
+      case UnitType.SpyBalloon:
+        return 68;
+      case UnitType.EWStation:
+        return 55;
+      case UnitType.ReconDrone:
+        return 48;
+      case UnitType.SAMLauncher:
+        return 45;
+      case UnitType.Airport:
+      case UnitType.Spy:
+        return 42;
+      case UnitType.FighterJet:
+        return 38;
+      case UnitType.Warship:
+        return 32;
+      case UnitType.City:
+      case UnitType.Port:
+      case UnitType.Factory:
+      case UnitType.DefensePost:
+      case UnitType.MissileSilo:
+      case UnitType.TacticalLauncher:
+        return 25;
+      case UnitType.Trench:
+      case UnitType.CargoPlane:
+        return 20;
+      default:
+        return 0;
+    }
   }
 
   isUnitDisabled(unitType: UnitType): boolean {
@@ -247,6 +301,38 @@ export class Config {
           upgradable: true,
         };
         break;
+      case UnitType.TacticalLauncher:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 5 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.Airport:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 5 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.Trench:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 15, // 1.5s fast dig-in
+        };
+        break;
+      case UnitType.EWStation:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 6 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.FighterJet:
+        info = { maxHealth: 600 };
+        break;
+      case UnitType.ReconDrone:
+        info = { maxHealth: 150 };
+        break;
+      case UnitType.SpyBalloon:
+        info = { maxHealth: 100 };
+        break;
       case UnitType.TransportShip:
       case UnitType.SAMMissile:
       case UnitType.AtomBomb:
@@ -255,6 +341,12 @@ export class Config {
       case UnitType.MIRVWarhead:
       case UnitType.TradeShip:
       case UnitType.Train:
+      case UnitType.CruiseMissile:
+      case UnitType.EMPMissile:
+      case UnitType.BunkerBuster:
+      case UnitType.CargoPlane:
+      case UnitType.Satellite:
+      case UnitType.Spy:
         info = {};
         break;
       default:
@@ -427,6 +519,12 @@ export class Config {
         return { inner: 12, outer: 30 };
       case UnitType.HydrogenBomb:
         return { inner: 80, outer: 100 };
+      case UnitType.CruiseMissile:
+        return { inner: 6, outer: 12 };
+      case UnitType.EMPMissile:
+        return { inner: 45, outer: 45 };
+      case UnitType.BunkerBuster:
+        return { inner: 10, outer: 18 };
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }

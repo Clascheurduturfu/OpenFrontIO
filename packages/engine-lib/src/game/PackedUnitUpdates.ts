@@ -4,7 +4,7 @@ import {
   UnitUpdate,
 } from "@openfront/engine-api/game/GameUpdates";
 
-export const UNIT_UPDATE_STRIDE = 21;
+export const UNIT_UPDATE_STRIDE = 22;
 
 export const OFFSET_ID = 0;
 export const OFFSET_POS = 1;
@@ -27,8 +27,9 @@ export const OFFSET_NUKE_WAIT_TICKS = 17;
 export const OFFSET_PACKED_A = 18;
 export const OFFSET_PACKED_B = 19;
 export const OFFSET_LEVEL = 20;
+export const OFFSET_EMP_DISABLED_UNTIL = 21;
 
-// unitType mapping
+// unitType mapping (max 31 entries — 5 bits in Packed A)
 export const PACKED_UNIT_TYPES: readonly UnitType[] = [
   UnitType.TransportShip, // 1
   UnitType.Warship, // 2
@@ -46,6 +47,19 @@ export const PACKED_UNIT_TYPES: readonly UnitType[] = [
   UnitType.MIRVWarhead, // 14
   UnitType.Train, // 15
   UnitType.Factory, // 16
+  UnitType.TacticalLauncher, // 17
+  UnitType.Airport, // 18
+  UnitType.Trench, // 19
+  UnitType.EWStation, // 20
+  UnitType.CruiseMissile, // 21
+  UnitType.EMPMissile, // 22
+  UnitType.BunkerBuster, // 23
+  UnitType.CargoPlane, // 24
+  UnitType.FighterJet, // 25
+  UnitType.ReconDrone, // 26
+  UnitType.SpyBalloon, // 27
+  UnitType.Satellite, // 28
+  UnitType.Spy, // 29
 ] as const;
 
 const UNIT_TYPE_TO_INT = new Map<UnitType, number>(
@@ -347,6 +361,10 @@ export class PackedUnitUpdateDecoder {
   get samUpgradeTargetLevel(): number {
     return this.buffer[this.offset + OFFSET_SAM_UPGRADE_TARGET_LEVEL];
   }
+  get empDisabledUntil(): number | undefined {
+    const v = this.buffer[this.offset + OFFSET_EMP_DISABLED_UNTIL];
+    return v > 0 ? v : undefined;
+  }
 
   toUnitUpdate(): UnitUpdate {
     let warshipState;
@@ -413,6 +431,7 @@ export class PackedUnitUpdateDecoder {
       trainType: this.trainType,
       loaded: this.loaded,
       samUpgrade,
+      empDisabledUntil: this.empDisabledUntil,
       missileTimerQueue: [],
     };
   }
@@ -494,6 +513,8 @@ export function packUnitUpdates(units: UnitUpdate[]): {
     );
     packedUnitUpdates[offset + OFFSET_PACKED_B] = packB(update);
     packedUnitUpdates[offset + OFFSET_LEVEL] = update.level;
+    packedUnitUpdates[offset + OFFSET_EMP_DISABLED_UNTIL] =
+      update.empDisabledUntil ?? 0;
 
     if (update.missileTimerQueue && update.missileTimerQueue.length > 0) {
       packedMissileTimers[timerOffset++] = update.id;

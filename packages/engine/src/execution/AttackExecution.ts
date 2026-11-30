@@ -372,10 +372,21 @@ export class AttackExecution implements Execution {
     // attack on the map.
     const defenderHasDefensePost =
       defender !== null &&
-      this.mg.hasUnitNearby(
+      this.mg.anyUnitNearby(
         tile,
         this.mg.config().defensePostRange(),
-        UnitType.DefensePost,
+        [UnitType.DefensePost],
+        (u) => !("isDisabled" in u && (u as { isDisabled(): boolean }).isDisabled()),
+        defender.id(),
+      );
+    const defenderHasTrench =
+      defender !== null &&
+      this.mg.unitCount(UnitType.Trench) > 0 &&
+      this.mg.anyUnitNearby(
+        tile,
+        this.mg.config().trenchRange(),
+        [UnitType.Trench],
+        (u) => !("isDisabled" in u && (u as { isDisabled(): boolean }).isDisabled()),
         defender.id(),
       );
     return {
@@ -397,6 +408,7 @@ export class AttackExecution implements Execution {
                 defender.isDisconnected() && this._owner.isOnSameTeam(defender),
             },
       defenderHasDefensePost,
+      defenderHasTrench,
       falloutRatio: this.mg.hasFallout(tile)
         ? this.mg.numTilesWithFallout() / this.mg.numLandTiles()
         : null,

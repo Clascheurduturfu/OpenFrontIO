@@ -151,6 +151,22 @@
       "Missile Silo": {
         "scale": 1.55,
         "iconFill": 0.85
+      },
+      "Tactical Launcher": {
+        "scale": 1.35,
+        "iconFill": 0.85
+      },
+      "Airport": {
+        "scale": 1.2,
+        "iconFill": 0.85
+      },
+      "Trench": {
+        "scale": 0.82,
+        "iconFill": 0.82
+      },
+      "EW Station": {
+        "scale": 1.25,
+        "iconFill": 0.85
       }
     },
     "highlightOutlineWidth": 0.04,

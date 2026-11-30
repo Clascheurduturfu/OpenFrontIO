@@ -130,10 +130,14 @@ const MAX_STRUCTURE_LEVEL = 100;
 const UNIT_NAMES: Record<UnitPick, string> = {
   [UnitType.City]: "unit_type.city",
   [UnitType.DefensePost]: "unit_type.defense_post",
+  [UnitType.Trench]: "unit_type.trench",
   [UnitType.SAMLauncher]: "unit_type.sam_launcher",
   [UnitType.MissileSilo]: "unit_type.missile_silo",
+  [UnitType.TacticalLauncher]: "unit_type.tactical_launcher",
   [UnitType.Port]: "unit_type.port",
+  [UnitType.Airport]: "unit_type.airport",
   [UnitType.Factory]: "unit_type.factory",
+  [UnitType.EWStation]: "unit_type.ew_station",
   [UnitType.Warship]: "unit_type.warship",
 };
 

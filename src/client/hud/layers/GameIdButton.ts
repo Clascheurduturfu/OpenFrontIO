@@ -18,8 +18,15 @@ const COPIED =
  *  as long as its animation runs, so the button holds no state of its own.
  *  The line after it says the same to a screen reader, which sees no change
  *  in the button. */
+export const OPS_MOD_VERSION = "OPS v0.1.0";
+
 export function gameIdButton(id: string, className = ""): TemplateResult {
   return html`
+    <span
+      class="mr-1 inline-flex h-6 shrink-0 self-start items-center rounded-md border border-cyan-400/40 bg-cyan-500/15 px-1.5 text-[10px] font-bold tracking-wider text-cyan-300"
+      translate="no"
+      >${OPS_MOD_VERSION}</span
+    >
     <button
       type="button"
       class="${BUTTON} ${className}"

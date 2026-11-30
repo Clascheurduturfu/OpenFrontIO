@@ -16,12 +16,16 @@
 
 import type { GhostPreviewData, RendererConfig, UnitState } from "../../types";
 import {
+  UT_AIRPORT,
   UT_CITY,
   UT_DEFENSE_POST,
+  UT_EW_STATION,
   UT_FACTORY,
   UT_MISSILE_SILO,
   UT_PORT,
   UT_SAM_LAUNCHER,
+  UT_TACTICAL_LAUNCHER,
+  UT_TRENCH,
 } from "../../types";
 import { DynamicInstanceBuffer } from "../DynamicBuffer";
 import type { RenderSettings } from "../RenderSettings";
@@ -53,6 +57,10 @@ const STRUCTURE_ORDER = [
   UT_DEFENSE_POST,
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
+  UT_TACTICAL_LAUNCHER,
+  UT_AIRPORT,
+  UT_TRENCH,
+  UT_EW_STATION,
 ] as const;
 
 const ATLAS_COLS = STRUCTURE_ORDER.length;

@@ -220,6 +220,20 @@ export enum UnitType {
   MIRVWarhead = "MIRV Warhead",
   Train = "Train",
   Factory = "Factory",
+  // Modern Warfare & Intel Ops Expansion
+  TacticalLauncher = "Tactical Launcher",
+  Airport = "Airport",
+  Trench = "Trench",
+  EWStation = "EW Station",
+  CruiseMissile = "Cruise Missile",
+  EMPMissile = "EMP Missile",
+  BunkerBuster = "Bunker Buster",
+  CargoPlane = "Cargo Plane",
+  FighterJet = "Fighter Jet",
+  ReconDrone = "Recon Drone",
+  SpyBalloon = "Spy Balloon",
+  Satellite = "Satellite",
+  Spy = "Spy",
 }
 
 export enum TrainType {
@@ -235,20 +249,57 @@ export const Nukes = unitTypeGroup([
   UnitType.MIRV,
 ] as const);
 
+export const TacticalMissiles = unitTypeGroup([
+  UnitType.CruiseMissile,
+  UnitType.EMPMissile,
+  UnitType.BunkerBuster,
+] as const);
+
+export const AllMissiles = unitTypeGroup([
+  ...Nukes.types,
+  ...TacticalMissiles.types,
+] as const);
+
+export const ReconUnits = unitTypeGroup([
+  UnitType.ReconDrone,
+  UnitType.SpyBalloon,
+  UnitType.Satellite,
+  UnitType.Spy,
+] as const);
+
+export const AirUnits = unitTypeGroup([
+  UnitType.CargoPlane,
+  UnitType.FighterJet,
+  UnitType.ReconDrone,
+  UnitType.SpyBalloon,
+] as const);
+
 export const BuildableAttacks = unitTypeGroup([
   UnitType.AtomBomb,
   UnitType.HydrogenBomb,
   UnitType.MIRV,
+  UnitType.CruiseMissile,
+  UnitType.EMPMissile,
+  UnitType.BunkerBuster,
   UnitType.Warship,
+  UnitType.FighterJet,
+  UnitType.ReconDrone,
+  UnitType.SpyBalloon,
+  UnitType.Satellite,
+  UnitType.Spy,
 ] as const);
 
 export const Structures = unitTypeGroup([
   UnitType.City,
   UnitType.DefensePost,
+  UnitType.Trench,
   UnitType.SAMLauncher,
   UnitType.MissileSilo,
+  UnitType.TacticalLauncher,
   UnitType.Port,
+  UnitType.Airport,
   UnitType.Factory,
+  UnitType.EWStation,
 ] as const);
 
 export const BuildMenus = unitTypeGroup([
@@ -484,6 +535,13 @@ export enum MessageType {
   DONATION_RECEIVED,
   CHAT,
   RENEW_ALLIANCE,
+  EMP_HIT,
+  DRONE_HIJACKED,
+  DRONE_DESTROYED,
+  SPY_DETECTED,
+  SPY_SABOTAGE,
+  AIR_TRADE_PIRATED,
+  TACTICAL_MISSILE_INBOUND,
 }
 
 // Message categories used for filtering events in the EventsDisplay
@@ -519,6 +577,13 @@ export const MESSAGE_TYPE_CATEGORIES: Record<MessageType, MessageCategory> = {
   [MessageType.DONATION_SENT]: MessageCategory.TRADE,
   [MessageType.DONATION_RECEIVED]: MessageCategory.TRADE,
   [MessageType.CHAT]: MessageCategory.CHAT,
+  [MessageType.EMP_HIT]: MessageCategory.NUKE,
+  [MessageType.DRONE_HIJACKED]: MessageCategory.ATTACK,
+  [MessageType.DRONE_DESTROYED]: MessageCategory.ATTACK,
+  [MessageType.SPY_DETECTED]: MessageCategory.ATTACK,
+  [MessageType.SPY_SABOTAGE]: MessageCategory.TRADE,
+  [MessageType.AIR_TRADE_PIRATED]: MessageCategory.TRADE,
+  [MessageType.TACTICAL_MISSILE_INBOUND]: MessageCategory.NUKE,
 } as const;
 
 /**

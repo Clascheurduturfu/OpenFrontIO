@@ -63,6 +63,7 @@ export class UnitImpl implements Unit {
   // Nuke only
   private _deletionAt: number | null = null;
   private _samLauncherState: SamLauncherState | undefined;
+  private _empDisabledUntil: number = 0;
 
   constructor(
     private _type: UnitType,
@@ -124,6 +125,16 @@ export class UnitImpl implements Unit {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.TacticalLauncher:
+      case UnitType.Airport:
+      case UnitType.Trench:
+      case UnitType.EWStation:
+      case UnitType.FighterJet:
+      case UnitType.ReconDrone:
+      case UnitType.SpyBalloon:
+      case UnitType.Satellite:
+      case UnitType.Spy:
+      case UnitType.CargoPlane:
         this.mg.stats().unitBuild(_owner, this._type);
     }
   }
@@ -199,8 +210,27 @@ export class UnitImpl implements Unit {
       hasTrainStation: this._hasTrainStation,
       trainType: this._trainType,
       loaded: this._loaded,
+      empDisabledUntil:
+        this._empDisabledUntil > this.mg.ticks()
+          ? this._empDisabledUntil
+          : undefined,
     };
     return update;
+  }
+
+  disableUntil(tick: Tick): void {
+    if (tick > this._empDisabledUntil) {
+      this._empDisabledUntil = tick;
+      this.mg.addUpdate(this.toUpdate());
+    }
+  }
+
+  empDisabledUntil(): Tick {
+    return this._empDisabledUntil;
+  }
+
+  isDisabled(): boolean {
+    return this._empDisabledUntil > this.mg.ticks();
   }
 
   type(): UnitType {
@@ -258,6 +288,16 @@ export class UnitImpl implements Unit {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.TacticalLauncher:
+      case UnitType.Airport:
+      case UnitType.Trench:
+      case UnitType.EWStation:
+      case UnitType.FighterJet:
+      case UnitType.ReconDrone:
+      case UnitType.SpyBalloon:
+      case UnitType.Satellite:
+      case UnitType.Spy:
+      case UnitType.CargoPlane:
         this.mg.stats().unitCapture(newOwner, this._type);
         this.mg.stats().unitLose(this._owner, this._type);
         break;
@@ -391,6 +431,16 @@ export class UnitImpl implements Unit {
         case UnitType.SAMLauncher:
         case UnitType.Warship:
         case UnitType.Factory:
+        case UnitType.TacticalLauncher:
+        case UnitType.Airport:
+        case UnitType.Trench:
+        case UnitType.EWStation:
+        case UnitType.FighterJet:
+        case UnitType.ReconDrone:
+        case UnitType.SpyBalloon:
+        case UnitType.Satellite:
+        case UnitType.Spy:
+        case UnitType.CargoPlane:
           this.mg.stats().unitDestroy(destroyer, this._type);
           this.mg.stats().unitLose(this.owner(), this._type);
           break;
@@ -757,7 +807,13 @@ export class UnitImpl implements Unit {
     // unitCount()/unitsOwned() are level-weighted and memoised on these versions
     this.mg.bumpUnitsVersion();
     this._owner._myUnitsVersion++;
-    if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
+    if (
+      [
+        UnitType.MissileSilo,
+        UnitType.SAMLauncher,
+        UnitType.TacticalLauncher,
+      ].includes(this.type())
+    ) {
       this._missileTimerQueue.push(this.mg.ticks());
     }
     this.mg.addUpdate(this.toUpdate());
@@ -778,7 +834,13 @@ export class UnitImpl implements Unit {
 
   decreaseLevel(destroyer?: Player): void {
     this._level--;
-    if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
+    if (
+      [
+        UnitType.MissileSilo,
+        UnitType.SAMLauncher,
+        UnitType.TacticalLauncher,
+      ].includes(this.type())
+    ) {
       this._missileTimerQueue.pop();
     }
     if (this._type === UnitType.SAMLauncher) {
@@ -873,6 +935,7 @@ export class UnitImpl implements Unit {
             duration: this._samLauncherState.duration,
           }
         : null,
+      empDisabledUntil: this._empDisabledUntil,
     };
   }
 
@@ -920,6 +983,7 @@ export class UnitImpl implements Unit {
     this._samLauncherState = s.samLauncherState
       ? { ...s.samLauncherState }
       : undefined;
+    this._empDisabledUntil = s.empDisabledUntil ?? 0;
   }
 }
 
@@ -981,6 +1045,7 @@ export const UnitSnapshot = snapshotType({
         duration: zInt(),
       })
       .nullable(),
+    empDisabledUntil: zInt().optional(),
   }),
 });
 export type UnitState = z.infer<typeof UnitSnapshot.schema>;

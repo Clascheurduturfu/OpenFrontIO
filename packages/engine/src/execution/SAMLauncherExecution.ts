@@ -268,7 +268,14 @@ class SAMTargetingSystem {
     const nukes = this.mg.nearbyUnits(
       samTile,
       detectionRange,
-      [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
+      [
+        UnitType.AtomBomb,
+        UnitType.HydrogenBomb,
+        UnitType.MIRVWarhead,
+        UnitType.CruiseMissile,
+        UnitType.EMPMissile,
+        UnitType.BunkerBuster,
+      ],
       this.isTargetableNearbyUnit,
     );
 
@@ -364,6 +371,10 @@ export class SAMLauncherExecution implements Execution {
       return;
     }
 
+    if (this.sam.isDisabled()) {
+      return;
+    }
+
     if (this.player !== this.sam.owner()) {
       this.player = this.sam.owner();
     }
@@ -391,30 +402,75 @@ export class SAMLauncherExecution implements Execution {
     // them (unit ids are unique). unitCount(type) is memoised per unit-list version — one shared
     // walk a tick, not one a launcher — and unlike units(type) a hit allocates nothing. A nuke's
     // level is always 1, so a zero count is exactly an empty list.
-    if (
-      this.mg.unitCount(UnitType.AtomBomb) === 0 &&
-      this.mg.unitCount(UnitType.HydrogenBomb) === 0 &&
-      this.mg.unitCount(UnitType.MIRVWarhead) === 0
-    ) {
+    const hasMissilesInFlight =
+      this.mg.unitCount(UnitType.AtomBomb) > 0 ||
+      this.mg.unitCount(UnitType.HydrogenBomb) > 0 ||
+      this.mg.unitCount(UnitType.MIRVWarhead) > 0 ||
+      this.mg.unitCount(UnitType.CruiseMissile) > 0 ||
+      this.mg.unitCount(UnitType.EMPMissile) > 0 ||
+      this.mg.unitCount(UnitType.BunkerBuster) > 0;
+    const hasAirReconInFlight =
+      this.mg.unitCount(UnitType.SpyBalloon) > 0 ||
+      this.mg.unitCount(UnitType.ReconDrone) > 0;
+
+    if (!hasMissilesInFlight && !hasAirReconInFlight) {
       return;
     }
-    // target is already filtered to exclude nukes targeted by other SAMs
-    const targets = this.targetingSystem.getValidTargets(ticks);
-    for (const target of targets) {
-      if (this.sam.isInCooldown()) {
-        break;
+
+    if (hasMissilesInFlight) {
+      // target is already filtered to exclude nukes targeted by other SAMs
+      const targets = this.targetingSystem.getValidTargets(ticks);
+      for (const target of targets) {
+        if (this.sam.isInCooldown()) {
+          break;
+        }
+        // Cruise missiles fly low and can occasionally evade SAM radar (35%)
+        if (
+          target.unit.type() === UnitType.CruiseMissile &&
+          this.pseudoRandom.chance(3)
+        ) {
+          continue;
+        }
+        this.sam.launch();
+        target.unit.setTargetedBySAM(true);
+        this.mg.addExecution(
+          new SAMMissileExecution(
+            this.sam.tile(),
+            this.sam.owner(),
+            this.sam,
+            target.unit,
+            target.tile,
+          ),
+        );
       }
-      this.sam.launch();
-      target.unit.setTargetedBySAM(true);
-      this.mg.addExecution(
-        new SAMMissileExecution(
-          this.sam.tile(),
-          this.sam.owner(),
-          this.sam,
-          target.unit,
-          target.tile,
-        ),
+    }
+
+    // Secondary anti-air role: shoot down enemy Spy Balloons and Recon Drones inside SAM range
+    if (!this.sam.isInCooldown() && hasAirReconInFlight) {
+      const range = this.mg.config().dynamicSamRange(this.sam, ticks);
+      const airTargets = this.mg.nearbyUnits(
+        this.sam.tile(),
+        range,
+        [UnitType.SpyBalloon, UnitType.ReconDrone],
+        ({ unit }) =>
+          isUnit(unit) &&
+          unit.isActive() &&
+          unit.owner() !== this.sam!.owner() &&
+          !this.sam!.owner().isFriendly(unit.owner()),
       );
+      if (airTargets.length > 0) {
+        const chosen = airTargets[0].unit;
+        this.sam.launch();
+        this.mg.addExecution(
+          new SAMMissileExecution(
+            this.sam.tile(),
+            this.sam.owner(),
+            this.sam,
+            chosen,
+            chosen.tile(),
+          ),
+        );
+      }
     }
   }
 

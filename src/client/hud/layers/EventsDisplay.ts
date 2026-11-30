@@ -167,6 +167,13 @@ const EVENT_ICONS: Record<MessageType, OfIconName> = {
   [MessageType.DONATION_RECEIVED]: "donate-gold",
   [MessageType.CHAT]: "chat",
   [MessageType.RENEW_ALLIANCE]: "alliance",
+  [MessageType.EMP_HIT]: "explosion",
+  [MessageType.DRONE_HIJACKED]: "target",
+  [MessageType.DRONE_DESTROYED]: "explosion",
+  [MessageType.SPY_DETECTED]: "target",
+  [MessageType.SPY_SABOTAGE]: "donate-gold",
+  [MessageType.AIR_TRADE_PIRATED]: "donate-gold",
+  [MessageType.TACTICAL_MISSILE_INBOUND]: "atom-bomb",
 };
 
 // Good news about gold or troops: important, but not a warning, so it reads

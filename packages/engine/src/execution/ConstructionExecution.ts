@@ -18,14 +18,23 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
+import { AirportExecution } from "./AirportExecution";
 import { CityExecution } from "./CityExecution";
 import { DefensePostExecution } from "./DefensePostExecution";
+import { EWStationExecution } from "./EWStationExecution";
 import { FactoryExecution } from "./FactoryExecution";
+import { FighterJetExecution } from "./FighterJetExecution";
 import { MirvExecution } from "./MIRVExecution";
 import { MissileSiloExecution } from "./MissileSiloExecution";
 import { NukeExecution } from "./NukeExecution";
 import { PortExecution } from "./PortExecution";
+import { ReconDroneExecution } from "./ReconDroneExecution";
 import { SAMLauncherExecution } from "./SAMLauncherExecution";
+import { SatelliteExecution } from "./SatelliteExecution";
+import { SpyBalloonExecution } from "./SpyBalloonExecution";
+import { SpyExecution } from "./SpyExecution";
+import { TacticalLauncherExecution } from "./TacticalLauncherExecution";
+import { TrenchExecution } from "./TrenchExecution";
 import { WarshipExecution } from "./WarshipExecution";
 
 /**
@@ -47,6 +56,14 @@ export function structureExecution(structure: Unit): Execution {
       return new CityExecution(structure);
     case UnitType.Factory:
       return new FactoryExecution(structure);
+    case UnitType.TacticalLauncher:
+      return new TacticalLauncherExecution(structure);
+    case UnitType.Airport:
+      return new AirportExecution(structure);
+    case UnitType.Trench:
+      return new TrenchExecution(structure);
+    case UnitType.EWStation:
+      return new EWStationExecution(structure);
     default:
       throw new Error(`${structure.type()} is not a structure`);
   }
@@ -146,10 +163,13 @@ export class ConstructionExecution implements Execution {
     const player = this.player;
     switch (this.constructionType) {
       case UnitType.AtomBomb:
-      case UnitType.HydrogenBomb: {
+      case UnitType.HydrogenBomb:
+      case UnitType.CruiseMissile:
+      case UnitType.EMPMissile:
+      case UnitType.BunkerBuster: {
         const count = this.amount ?? 1;
         for (let i = 0; i < count; i++) {
-          // NukeExecution staggers same-tick launches per silo itself.
+          // NukeExecution staggers same-tick launches per silo/launcher itself.
           this.mg.addExecution(
             new NukeExecution(
               this.constructionType,
@@ -172,12 +192,31 @@ export class ConstructionExecution implements Execution {
           new WarshipExecution({ owner: player, patrolTile: this.tile }),
         );
         break;
+      case UnitType.FighterJet:
+        this.mg.addExecution(new FighterJetExecution(player, this.tile));
+        break;
+      case UnitType.ReconDrone:
+        this.mg.addExecution(new ReconDroneExecution(player, this.tile));
+        break;
+      case UnitType.SpyBalloon:
+        this.mg.addExecution(new SpyBalloonExecution(player, this.tile));
+        break;
+      case UnitType.Satellite:
+        this.mg.addExecution(new SatelliteExecution(player, this.tile));
+        break;
+      case UnitType.Spy:
+        this.mg.addExecution(new SpyExecution(player, this.tile));
+        break;
       case UnitType.Port:
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.TacticalLauncher:
+      case UnitType.Airport:
+      case UnitType.Trench:
+      case UnitType.EWStation:
         this.mg.addExecution(structureExecution(this.structure!));
         break;
       default:
@@ -196,6 +235,10 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.TacticalLauncher:
+      case UnitType.Airport:
+      case UnitType.Trench:
+      case UnitType.EWStation:
         return true;
       default:
         return false;

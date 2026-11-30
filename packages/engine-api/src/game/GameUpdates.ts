@@ -221,6 +221,8 @@ export interface UnitUpdate {
   trainType?: TrainType; // Only for trains
   loaded?: boolean; // Only for trains
   samUpgrade?: SamLauncherState;
+  /** Tick until which this unit is EMP-disabled (0 or undefined = active). */
+  empDisabledUntil?: number;
 }
 
 export interface AttackUpdate {

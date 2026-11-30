@@ -39,11 +39,20 @@ import {
   SMOOTHED_NUKE_TYPES,
   TrainType,
   UT_ATOM_BOMB,
+  UT_BUNKER_BUSTER,
+  UT_CARGO_PLANE,
+  UT_CRUISE_MISSILE,
+  UT_EMP_MISSILE,
+  UT_FIGHTER_JET,
   UT_HYDROGEN_BOMB,
   UT_MIRV,
   UT_MIRV_WARHEAD,
+  UT_RECON_DRONE,
   UT_SAM_MISSILE,
+  UT_SATELLITE,
   UT_SHELL,
+  UT_SPY,
+  UT_SPY_BALLOON,
   UT_TRADE_SHIP,
   UT_TRAIN,
   UT_TRANSPORT,
@@ -85,6 +94,15 @@ const UNIT_ORDER = [
   "TrainEngine",
   "TrainCarriage",
   "TrainCarriageLoaded",
+  UT_CRUISE_MISSILE,
+  UT_EMP_MISSILE,
+  UT_BUNKER_BUSTER,
+  UT_CARGO_PLANE,
+  UT_FIGHTER_JET,
+  UT_RECON_DRONE,
+  UT_SPY_BALLOON,
+  UT_SATELLITE,
+  UT_SPY,
 ] as const;
 
 const ATLAS_COLS = UNIT_ORDER.length;
@@ -128,7 +146,7 @@ const TRAIN_ENGINE_COL = UNIT_ORDER.indexOf("TrainEngine");
 const TRAIN_CARRIAGE_COL = UNIT_ORDER.indexOf("TrainCarriage");
 const TRAIN_CARRIAGE_LOADED_COL = UNIT_ORDER.indexOf("TrainCarriageLoaded");
 
-/** Nuke + warhead types — rendered with flickering hot colors */
+/** Nuke + tactical missile types — rendered with flickering hot colors */
 const FLICKER_TYPES: ReadonlySet<string> = new Set([
   UT_ATOM_BOMB,
   UT_HYDROGEN_BOMB,
@@ -136,9 +154,12 @@ const FLICKER_TYPES: ReadonlySet<string> = new Set([
   UT_MIRV_WARHEAD,
   UT_SAM_MISSILE,
   UT_SHELL,
+  UT_CRUISE_MISSILE,
+  UT_EMP_MISSILE,
+  UT_BUNKER_BUSTER,
 ]);
 
-/** Missile/projectile types — rendered on top of structures in the layer order.
+/** Missile/projectile + air/orbital types — rendered on top of structures in the layer order.
  *  Ground/sea units (boats, trains) render below structures. */
 const MISSILE_TYPES: ReadonlySet<string> = new Set([
   UT_ATOM_BOMB,
@@ -147,6 +168,15 @@ const MISSILE_TYPES: ReadonlySet<string> = new Set([
   UT_SAM_MISSILE,
   UT_SHELL,
   UT_MIRV_WARHEAD,
+  UT_CRUISE_MISSILE,
+  UT_EMP_MISSILE,
+  UT_BUNKER_BUSTER,
+  UT_CARGO_PLANE,
+  UT_FIGHTER_JET,
+  UT_RECON_DRONE,
+  UT_SPY_BALLOON,
+  UT_SATELLITE,
+  UT_SPY,
 ]);
 
 /** Values per smoothing segment in the flat `smoothSegs` array:

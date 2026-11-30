@@ -352,6 +352,9 @@ export const GameConfigSchema = z.compile(
     // Stripped from gameStartInfo and from the advertised lobby config: sibling
     // ids are private lobby ids, which are join secrets.
     pool: PoolConfigSchema.optional(),
+    // Modern Warfare & Intel Ops: hides unrevealed enemy territory, units and
+    // structures until scouted by Drones, Balloons, Satellites, Spies or Jets.
+    fogOfWar: z.boolean().optional(),
   }),
 );
 

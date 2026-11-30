@@ -1624,12 +1624,28 @@ export class PlayerImpl implements Player {
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return this.nukeSpawn(targetTile, unitType);
+      case UnitType.CruiseMissile:
+      case UnitType.EMPMissile:
+      case UnitType.BunkerBuster:
+        return this.tacticalMissileSpawn(targetTile, unitType);
       case UnitType.MIRVWarhead:
         return targetTile;
       case UnitType.Port:
         return this.portSpawn(targetTile, validTiles);
       case UnitType.Warship:
         return this.warshipSpawn(targetTile);
+      case UnitType.FighterJet:
+        return this.fighterJetSpawn(targetTile);
+      case UnitType.ReconDrone:
+        return this.reconDroneSpawn(targetTile);
+      case UnitType.SpyBalloon:
+        return this.spyBalloonSpawn(targetTile);
+      case UnitType.Satellite:
+        return this.satelliteSpawn(targetTile);
+      case UnitType.Spy:
+        return this.spySpawn(targetTile);
+      case UnitType.CargoPlane:
+        return this.cargoPlaneSpawn(targetTile);
       case UnitType.Shell:
       case UnitType.SAMMissile:
         return targetTile;
@@ -1639,11 +1655,16 @@ export class PlayerImpl implements Player {
         return this.tradeShipSpawn(targetTile);
       case UnitType.Train:
         return this.landBasedUnitSpawn(targetTile);
+      case UnitType.Trench:
+        return this.trenchSpawn(targetTile);
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.TacticalLauncher:
+      case UnitType.Airport:
+      case UnitType.EWStation:
         return this.landBasedStructureSpawn(targetTile, validTiles);
       default:
         assertNever(unitType);
@@ -1690,16 +1711,149 @@ export class PlayerImpl implements Player {
       }
     }
 
-    // only get missilesilos that are not on cooldown and not under construction
+    // only get missilesilos that are not on cooldown, not under construction, and not EMP-disabled
     const readySilos = this.units(UnitType.MissileSilo).filter(
       (silo) =>
-        silo.isActive() && !silo.isInCooldown() && !silo.isUnderConstruction(),
+        silo.isActive() &&
+        !silo.isInCooldown() &&
+        !silo.isUnderConstruction() &&
+        !silo.isDisabled(),
     );
     readySilos.sort(
       (a, b) =>
         mg.manhattanDist(a.tile(), tile) - mg.manhattanDist(b.tile(), tile),
     );
     return readySilos[0]?.tile() ?? false;
+  }
+
+  tacticalMissileSpawn(tile: TileRef, missileType: UnitType): TileRef | false {
+    const mg = this.mg;
+    if (mg.isSpawnImmunityActive() || mg.isImpassable(tile)) {
+      return false;
+    }
+    const owner = mg.owner(tile);
+    const gameOver =
+      mg.getWinner() !== null &&
+      mg.config().gameConfig().gameType !== GameType.Singleplayer;
+    if (owner.isPlayer() && this.isOnSameTeam(owner) && !gameOver) {
+      return false;
+    }
+    const readyLaunchers = this.units(UnitType.TacticalLauncher).filter(
+      (l) =>
+        l.isActive() &&
+        !l.isInCooldown() &&
+        !l.isUnderConstruction() &&
+        !l.isDisabled(),
+    );
+    readyLaunchers.sort(
+      (a, b) =>
+        mg.manhattanDist(a.tile(), tile) - mg.manhattanDist(b.tile(), tile),
+    );
+    return readyLaunchers[0]?.tile() ?? false;
+  }
+
+  fighterJetSpawn(tile: TileRef): TileRef | false {
+    const bestAirport = findClosestBy(
+      this.units(UnitType.Airport),
+      (a) => this.mg.manhattanDist(a.tile(), tile),
+      (a) => a.isActive() && !a.isUnderConstruction() && !a.isDisabled(),
+    );
+    return bestAirport?.tile() ?? false;
+  }
+
+  reconDroneSpawn(tile: TileRef): TileRef | false {
+    // Launchable from Airport, Tactical Launcher, or EW Station
+    const launchers = [
+      ...this.units(UnitType.Airport),
+      ...this.units(UnitType.EWStation),
+      ...this.units(UnitType.TacticalLauncher),
+    ];
+    const best = findClosestBy(
+      launchers,
+      (u) => this.mg.manhattanDist(u.tile(), tile),
+      (u) => u.isActive() && !u.isUnderConstruction() && !u.isDisabled(),
+    );
+    return best?.tile() ?? false;
+  }
+
+  spyBalloonSpawn(tile: TileRef): TileRef | false {
+    // Can launch from an Airport / EW Station, or from own homeland spawn tile (cheap early recon!)
+    const launchers = [
+      ...this.units(UnitType.Airport),
+      ...this.units(UnitType.EWStation),
+    ];
+    const best = findClosestBy(
+      launchers,
+      (u) => this.mg.manhattanDist(u.tile(), tile),
+      (u) => u.isActive() && !u.isUnderConstruction() && !u.isDisabled(),
+    );
+    if (best) return best.tile();
+    // Fallback to nearest owned border tile so players can float balloons even before airports
+    const border = this.borderTiles();
+    let closestBorder: TileRef | false = false;
+    let bestDist = Infinity;
+    for (const bt of border) {
+      const d = this.mg.manhattanDist(bt, tile);
+      if (d < bestDist) {
+        bestDist = d;
+        closestBorder = bt;
+      }
+    }
+    return closestBorder;
+  }
+
+  satelliteSpawn(tile: TileRef): TileRef | false {
+    // Requires an active EW Station or Missile Silo
+    const launchers = [
+      ...this.units(UnitType.EWStation),
+      ...this.units(UnitType.MissileSilo),
+    ];
+    const ready = launchers.find(
+      (u) => u.isActive() && !u.isUnderConstruction() && !u.isDisabled(),
+    );
+    return ready ? tile : false;
+  }
+
+  spySpawn(tile: TileRef): TileRef | false {
+    if (!this.mg.isLand(tile) || this.mg.isImpassable(tile)) {
+      return false;
+    }
+    const owner = this.mg.owner(tile);
+    if (!owner.isPlayer() || owner === this || this.isFriendly(owner)) {
+      return false;
+    }
+    // Requires an active EW Station to deploy covert operatives
+    const ew = this.units(UnitType.EWStation).find(
+      (u) => u.isActive() && !u.isUnderConstruction() && !u.isDisabled(),
+    );
+    return ew ? tile : false;
+  }
+
+  cargoPlaneSpawn(targetTile: TileRef): TileRef | false {
+    return this.units(UnitType.Airport).find((u) => u.tile() === targetTile)
+      ? targetTile
+      : false;
+  }
+
+  trenchSpawn(tile: TileRef): TileRef | false {
+    if (
+      this.mg.owner(tile) !== this ||
+      !this.mg.isLand(tile) ||
+      this.mg.isImpassable(tile)
+    ) {
+      return false;
+    }
+    // Tighter spacing (6 tiles) so players can build real frontline trench networks!
+    const minDist = 6;
+    const nearby = this.mg.anyUnitNearby(
+      tile,
+      minDist,
+      Structures.types,
+      () => true,
+      undefined,
+      true,
+    );
+    return nearby ? false : tile;
   }
 
   portSpawn(tile: TileRef, validTiles: TileRef[] | null): TileRef | false {

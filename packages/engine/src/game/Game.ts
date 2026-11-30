@@ -115,6 +115,57 @@ export interface UnitParamsMap {
   [UnitType.SAMLauncher]: Record<string, never>;
 
   [UnitType.City]: Record<string, never>;
+
+  [UnitType.TacticalLauncher]: Record<string, never>;
+
+  [UnitType.Airport]: Record<string, never>;
+
+  [UnitType.Trench]: Record<string, never>;
+
+  [UnitType.EWStation]: Record<string, never>;
+
+  [UnitType.CruiseMissile]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+    targetPlayer?: Player | TerraNullius;
+  };
+
+  [UnitType.EMPMissile]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+    targetPlayer?: Player | TerraNullius;
+  };
+
+  [UnitType.BunkerBuster]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+    targetPlayer?: Player | TerraNullius;
+  };
+
+  [UnitType.CargoPlane]: {
+    targetUnit: Unit;
+  };
+
+  [UnitType.FighterJet]: {
+    patrolTile: TileRef;
+  };
+
+  [UnitType.ReconDrone]: {
+    targetTile: TileRef;
+  };
+
+  [UnitType.SpyBalloon]: {
+    targetTile: TileRef;
+  };
+
+  [UnitType.Satellite]: {
+    targetTile: TileRef;
+  };
+
+  [UnitType.Spy]: {
+    targetTile?: TileRef;
+    targetPlayer?: Player | TerraNullius;
+  };
 }
 
 // Type helper to get params type for a specific unit type
@@ -227,6 +278,11 @@ export interface Unit extends UnitLike {
   setTrainStation(trainStation: boolean): void;
   wasDestroyedByEnemy(): boolean;
   destroyer(): Player | undefined;
+
+  // EMP disable support
+  disableUntil(tick: Tick): void;
+  empDisabledUntil(): Tick;
+  isDisabled(): boolean;
 
   // Train
   trainType(): TrainType | undefined;

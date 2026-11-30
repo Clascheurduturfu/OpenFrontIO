@@ -124,6 +124,7 @@ export interface UnitState {
   samUpgradeStartRange: number | null;
   samUpgradeTargetLevel: number | null;
   samUpgradeDuration: number | null;
+  empDisabledUntil?: number;
 }
 
 /** Minimal dead-unit data needed by the FX pass. */

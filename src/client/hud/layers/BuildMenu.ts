@@ -37,6 +37,18 @@ const atomBombIcon = assetUrl("images/NukeIconWhite.svg");
 const portIcon = assetUrl("images/PortIcon.svg");
 const samlauncherIcon = assetUrl("images/SamLauncherIconWhite.svg");
 const shieldIcon = assetUrl("images/ShieldIconWhite.svg");
+const tacticalLauncherIcon = assetUrl("images/TacticalLauncherIconWhite.svg");
+const airportIcon = assetUrl("images/AirportIconWhite.svg");
+const trenchIcon = assetUrl("images/TrenchIconWhite.svg");
+const ewStationIcon = assetUrl("images/EWStationIconWhite.svg");
+const cruiseMissileIcon = assetUrl("images/CruiseMissileIconWhite.svg");
+const empMissileIcon = assetUrl("images/EMPMissileIconWhite.svg");
+const bunkerBusterIcon = assetUrl("images/BunkerBusterIconWhite.svg");
+const fighterJetIcon = assetUrl("images/FighterJetIconWhite.svg");
+const reconDroneIcon = assetUrl("images/ReconDroneIconWhite.svg");
+const spyBalloonIcon = assetUrl("images/SpyBalloonIconWhite.svg");
+const satelliteIcon = assetUrl("images/SatelliteIconWhite.svg");
+const spyIcon = assetUrl("images/SpyIconWhite.svg");
 
 export interface BuildItemDisplay {
   unitType: PlayerBuildableUnitType;
@@ -47,6 +59,7 @@ export interface BuildItemDisplay {
 }
 
 const buildTable: BuildItemDisplay[][] = [
+  // Row 1: Strategic & Tactical Missiles
   [
     {
       unitType: UnitType.AtomBomb,
@@ -70,40 +83,29 @@ const buildTable: BuildItemDisplay[][] = [
       countable: false,
     },
     {
-      unitType: UnitType.Warship,
-      icon: warshipIcon,
-      description: "build_menu.desc.warship",
-      key: "unit_type.warship",
-      countable: true,
+      unitType: UnitType.CruiseMissile,
+      icon: cruiseMissileIcon,
+      description: "build_menu.desc.cruise_missile",
+      key: "unit_type.cruise_missile",
+      countable: false,
     },
     {
-      unitType: UnitType.Port,
-      icon: portIcon,
-      description: "build_menu.desc.port",
-      key: "unit_type.port",
-      countable: true,
+      unitType: UnitType.EMPMissile,
+      icon: empMissileIcon,
+      description: "build_menu.desc.emp_missile",
+      key: "unit_type.emp_missile",
+      countable: false,
     },
     {
-      unitType: UnitType.MissileSilo,
-      icon: missileSiloIcon,
-      description: "build_menu.desc.missile_silo",
-      key: "unit_type.missile_silo",
-      countable: true,
+      unitType: UnitType.BunkerBuster,
+      icon: bunkerBusterIcon,
+      description: "build_menu.desc.bunker_buster",
+      key: "unit_type.bunker_buster",
+      countable: false,
     },
-    {
-      unitType: UnitType.SAMLauncher,
-      icon: samlauncherIcon,
-      description: "build_menu.desc.sam_launcher",
-      key: "unit_type.sam_launcher",
-      countable: true,
-    },
-    {
-      unitType: UnitType.DefensePost,
-      icon: shieldIcon,
-      description: "build_menu.desc.defense_post",
-      key: "unit_type.defense_post",
-      countable: true,
-    },
+  ],
+  // Row 2: Structures & Fortifications
+  [
     {
       unitType: UnitType.City,
       icon: cityIcon,
@@ -116,6 +118,107 @@ const buildTable: BuildItemDisplay[][] = [
       icon: factoryIcon,
       description: "build_menu.desc.factory",
       key: "unit_type.factory",
+      countable: true,
+    },
+    {
+      unitType: UnitType.Port,
+      icon: portIcon,
+      description: "build_menu.desc.port",
+      key: "unit_type.port",
+      countable: true,
+    },
+    {
+      unitType: UnitType.Airport,
+      icon: airportIcon,
+      description: "build_menu.desc.airport",
+      key: "unit_type.airport",
+      countable: true,
+    },
+    {
+      unitType: UnitType.DefensePost,
+      icon: shieldIcon,
+      description: "build_menu.desc.defense_post",
+      key: "unit_type.defense_post",
+      countable: true,
+    },
+    {
+      unitType: UnitType.Trench,
+      icon: trenchIcon,
+      description: "build_menu.desc.trench",
+      key: "unit_type.trench",
+      countable: true,
+    },
+    {
+      unitType: UnitType.MissileSilo,
+      icon: missileSiloIcon,
+      description: "build_menu.desc.missile_silo",
+      key: "unit_type.missile_silo",
+      countable: true,
+    },
+    {
+      unitType: UnitType.TacticalLauncher,
+      icon: tacticalLauncherIcon,
+      description: "build_menu.desc.tactical_launcher",
+      key: "unit_type.tactical_launcher",
+      countable: true,
+    },
+    {
+      unitType: UnitType.SAMLauncher,
+      icon: samlauncherIcon,
+      description: "build_menu.desc.sam_launcher",
+      key: "unit_type.sam_launcher",
+      countable: true,
+    },
+    {
+      unitType: UnitType.EWStation,
+      icon: ewStationIcon,
+      description: "build_menu.desc.ew_station",
+      key: "unit_type.ew_station",
+      countable: true,
+    },
+  ],
+  // Row 3: Naval, Air Superiority, Recon & Espionage
+  [
+    {
+      unitType: UnitType.Warship,
+      icon: warshipIcon,
+      description: "build_menu.desc.warship",
+      key: "unit_type.warship",
+      countable: true,
+    },
+    {
+      unitType: UnitType.FighterJet,
+      icon: fighterJetIcon,
+      description: "build_menu.desc.fighter_jet",
+      key: "unit_type.fighter_jet",
+      countable: true,
+    },
+    {
+      unitType: UnitType.ReconDrone,
+      icon: reconDroneIcon,
+      description: "build_menu.desc.recon_drone",
+      key: "unit_type.recon_drone",
+      countable: true,
+    },
+    {
+      unitType: UnitType.SpyBalloon,
+      icon: spyBalloonIcon,
+      description: "build_menu.desc.spy_balloon",
+      key: "unit_type.spy_balloon",
+      countable: true,
+    },
+    {
+      unitType: UnitType.Satellite,
+      icon: satelliteIcon,
+      description: "build_menu.desc.satellite",
+      key: "unit_type.satellite",
+      countable: true,
+    },
+    {
+      unitType: UnitType.Spy,
+      icon: spyIcon,
+      description: "build_menu.desc.spy",
+      key: "unit_type.spy",
       countable: true,
     },
   ],

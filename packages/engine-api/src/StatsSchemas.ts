@@ -2,20 +2,34 @@ import { zb, ZbEncodeError } from "@openfront/zbin";
 import { z } from "zod";
 import { UnitType } from "./game/GameTypes";
 
-export const bombUnits = ["abomb", "hbomb", "mirv", "mirvw"] as const;
+export const bombUnits = [
+  "abomb",
+  "hbomb",
+  "mirv",
+  "mirvw",
+  "cruise",
+  "emp",
+  "bunker",
+] as const;
 export const BombUnitSchema = z.enum(bombUnits);
 export type BombUnit = z.infer<typeof BombUnitSchema>;
 export type NukeType =
   | UnitType.AtomBomb
   | UnitType.HydrogenBomb
   | UnitType.MIRV
-  | UnitType.MIRVWarhead;
+  | UnitType.MIRVWarhead
+  | UnitType.CruiseMissile
+  | UnitType.EMPMissile
+  | UnitType.BunkerBuster;
 
 export const unitTypeToBombUnit = {
   [UnitType.AtomBomb]: "abomb",
   [UnitType.HydrogenBomb]: "hbomb",
   [UnitType.MIRV]: "mirv",
   [UnitType.MIRVWarhead]: "mirvw",
+  [UnitType.CruiseMissile]: "cruise",
+  [UnitType.EMPMissile]: "emp",
+  [UnitType.BunkerBuster]: "bunker",
 } as const satisfies Record<NukeType, BombUnit>;
 
 export const boatUnits = ["trade", "trans"] as const;
@@ -36,6 +50,16 @@ export const otherUnits = [
   "silo",
   "saml",
   "fact",
+  "tact",
+  "airp",
+  "trch",
+  "ewst",
+  "fjet",
+  "dron",
+  "ball",
+  "satl",
+  "spy",
+  "carg",
 ] as const;
 export const OtherUnitSchema = z.enum(otherUnits);
 export type OtherUnit = z.infer<typeof OtherUnitSchema>;
@@ -46,7 +70,17 @@ export type OtherUnitType =
   | UnitType.Port
   | UnitType.SAMLauncher
   | UnitType.Warship
-  | UnitType.Factory;
+  | UnitType.Factory
+  | UnitType.TacticalLauncher
+  | UnitType.Airport
+  | UnitType.Trench
+  | UnitType.EWStation
+  | UnitType.FighterJet
+  | UnitType.ReconDrone
+  | UnitType.SpyBalloon
+  | UnitType.Satellite
+  | UnitType.Spy
+  | UnitType.CargoPlane;
 
 export const unitTypeToOtherUnit = {
   [UnitType.City]: "city",
@@ -56,6 +90,16 @@ export const unitTypeToOtherUnit = {
   [UnitType.SAMLauncher]: "saml",
   [UnitType.Warship]: "wshp",
   [UnitType.Factory]: "fact",
+  [UnitType.TacticalLauncher]: "tact",
+  [UnitType.Airport]: "airp",
+  [UnitType.Trench]: "trch",
+  [UnitType.EWStation]: "ewst",
+  [UnitType.FighterJet]: "fjet",
+  [UnitType.ReconDrone]: "dron",
+  [UnitType.SpyBalloon]: "ball",
+  [UnitType.Satellite]: "satl",
+  [UnitType.Spy]: "spy",
+  [UnitType.CargoPlane]: "carg",
 } as const satisfies Record<OtherUnitType, OtherUnit>;
 
 // Attacks

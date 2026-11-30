@@ -2,6 +2,7 @@ import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   MessageType,
   Structures,
+  TacticalMissiles,
   TerraNullius,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
@@ -210,8 +211,11 @@ export class NukeExecution implements Execution {
       // The launch tile can be overridden by the caller (e.g. MIRV warheads
       // launch from the MIRV separation point, not a silo).
       this.src ??= spawn;
+      const launcherType = TacticalMissiles.has(this.nukeType)
+        ? UnitType.TacticalLauncher
+        : UnitType.MissileSilo;
       const silo = this.player
-        .units(UnitType.MissileSilo)
+        .units(launcherType)
         .find((silo) => silo.tile() === spawn);
       // Stacked purchases launch several nukes across ticks; delay each missile
       // so launches from the same silo trail each other instead of overlapping,
@@ -251,6 +255,13 @@ export class NukeExecution implements Execution {
             this.nuke.id(),
             "events_display.hydrogen_bomb_inbound",
             MessageType.HYDROGEN_BOMB_INBOUND,
+            target.id(),
+          );
+        } else if (TacticalMissiles.has(this.nukeType)) {
+          this.mg.displayIncomingUnit(
+            this.nuke.id(),
+            "events_display.tactical_missile_inbound",
+            MessageType.TACTICAL_MISSILE_INBOUND,
             target.id(),
           );
         }
@@ -381,8 +392,54 @@ export class NukeExecution implements Execution {
 
     const mg = this.mg;
     const config = mg.config();
-
     const magnitude = config.nukeMagnitudes(this.nuke.type());
+    const outer2 = magnitude.outer * magnitude.outer;
+    const dst = this.dst;
+
+    // --- EMP Missile: disables enemy structures + crashes enemy drones/balloons/satellites ---
+    if (this.nukeType === UnitType.EMPMissile) {
+      const disableUntilTick = mg.ticks() + config.empDisableDuration();
+      const impactedPlayers = new Set<Player>();
+      for (const unit of mg.units()) {
+        if (mg.euclideanDistSquared(dst, unit.tile()) > outer2) continue;
+        if (unit === this.nuke) continue;
+        const friendly = this.player.isFriendly(unit.owner(), true);
+        if (friendly) continue;
+        const uType = unit.type();
+        if (Structures.has(uType)) {
+          unit.disableUntil(disableUntilTick);
+          impactedPlayers.add(unit.owner());
+        } else if (
+          uType === UnitType.ReconDrone ||
+          uType === UnitType.SpyBalloon ||
+          uType === UnitType.CargoPlane
+        ) {
+          impactedPlayers.add(unit.owner());
+          unit.delete(true, this.player);
+        }
+      }
+      for (const impactedPlayer of impactedPlayers) {
+        mg.displayMessage(
+          "events_display.emp_hit",
+          MessageType.EMP_HIT,
+          impactedPlayer.id(),
+          undefined,
+          { name: this.player.displayName() },
+          undefined,
+          this.player.id(),
+        );
+      }
+      this.redrawBuildings(magnitude.outer + SPRITE_RADIUS);
+      this.active = false;
+      this.nuke.setReachedTarget();
+      this.nuke.delete(false);
+      this.mg
+        .stats()
+        .bombLand(this.player, this.target(), this.nuke.type() as NukeType);
+      return;
+    }
+
+    const isTactical = TacticalMissiles.has(this.nukeType);
     const toDestroy = this.tilesToDestroy();
 
     // Retrieve all impacted players and the number of tiles
@@ -394,8 +451,8 @@ export class NukeExecution implements Execution {
         tilesPerPlayers.set(owner, (tilesPerPlayers.get(owner) ?? 0) + 1);
       }
 
-      // Queue land tiles for batched water conversion
-      if (mg.isLand(tile)) {
+      // Tactical missiles leave no radioactive fallout (only nuclear warheads do)
+      if (!isTactical && mg.isLand(tile)) {
         mg.queueWaterConversion(tile);
       }
 
@@ -451,8 +508,11 @@ export class NukeExecution implements Execution {
       }
     }
 
-    const outer2 = magnitude.outer * magnitude.outer;
-    const dst = this.dst;
+    // Bunker Buster shatters hardened fortifications in an expanded shockwave
+    const bunkerRadius2 =
+      this.nukeType === UnitType.BunkerBuster
+        ? (magnitude.outer + 12) * (magnitude.outer + 12)
+        : outer2;
     for (const unit of mg.units()) {
       const type = unit.type();
       if (
@@ -460,11 +520,24 @@ export class NukeExecution implements Execution {
         type === UnitType.HydrogenBomb ||
         type === UnitType.MIRVWarhead ||
         type === UnitType.MIRV ||
-        type === UnitType.SAMMissile
+        type === UnitType.SAMMissile ||
+        type === UnitType.CruiseMissile ||
+        type === UnitType.EMPMissile ||
+        type === UnitType.BunkerBuster ||
+        type === UnitType.Satellite
       ) {
         continue;
       }
-      if (mg.euclideanDistSquared(dst, unit.tile()) < outer2) {
+      const dist2 = mg.euclideanDistSquared(dst, unit.tile());
+      const isHardenedTarget =
+        this.nukeType === UnitType.BunkerBuster &&
+        (type === UnitType.Trench ||
+          type === UnitType.DefensePost ||
+          type === UnitType.MissileSilo ||
+          type === UnitType.TacticalLauncher ||
+          type === UnitType.SAMLauncher ||
+          type === UnitType.EWStation);
+      if (dist2 < (isHardenedTarget ? bunkerRadius2 : outer2)) {
         // treatAFKFriendly matches warship targeting: a disconnected
         // teammate's or ally's units are still not kills.
         const friendly = this.player.isFriendly(unit.owner(), true);
