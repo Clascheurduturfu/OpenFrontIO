@@ -1,4 +1,5 @@
 import { GameID } from "@openfront/engine-api/Schemas";
+import { GameEnv } from "@openfront/shared/configuration/Env";
 import {
   commitsMatch,
   isCommitLike,
@@ -362,6 +363,24 @@ function recordAttempt(answered: boolean, cause?: unknown): void {
 }
 
 async function fetchServerList(site: string): Promise<ServerList | null> {
+  if (isSelfHostedDev()) {
+    try {
+      const health = await fetch("/api/health", {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (health.status >= 500) {
+        recordAttempt(false, new Error(`self-hosted health answered ${health.status}`));
+        return null;
+      }
+      recordAttempt(true);
+      return null;
+    } catch (e) {
+      recordAttempt(false, e);
+      return null;
+    }
+  }
+
   let res: Response;
   try {
     res = await fetch(serverListUrl(site), {
@@ -1057,6 +1076,18 @@ function safeInstanceLetter(): string | undefined {
 function servedByGameServer(): boolean {
   try {
     return ClientEnv.servedByGameServer();
+  } catch {
+    return false;
+  }
+}
+
+function isSelfHostedDev(): boolean {
+  try {
+    return (
+      !isDesktopShell() &&
+      ClientEnv.env() === GameEnv.Dev &&
+      ClientEnv.servedByGameServer()
+    );
   } catch {
     return false;
   }

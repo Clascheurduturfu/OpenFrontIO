@@ -610,6 +610,17 @@ export async function startWorker() {
     res.status(204).end();
   });
 
+  app.get("/internal/active_clients", (req, res) => {
+    const ip = req.socket.remoteAddress ?? "";
+    if (ip !== "127.0.0.1" && ip !== "::1" && ip !== "::ffff:127.0.0.1") {
+      return res.status(403).end();
+    }
+    res.json({
+      activeClients: gm.activeClients(),
+      activeGames: gm.activeGames(),
+    });
+  });
+
   app.get("/api/game/:id/exists", async (req, res) => {
     const lobbyId = req.params.id;
     res.json({

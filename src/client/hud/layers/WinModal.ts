@@ -748,7 +748,7 @@ export class WinModal extends LitElement implements Controller {
       // The Steam desktop build has nothing to wishlist, and the Android app
       // must not send the player to another store — fall through to the
       // other promos so the box is never empty.
-      canWishlist: !isDesktopShell(),
+      canWishlist: false,
       rand: this.rand,
       hasLooks: looks.length > 0,
       canSell: !promotionsHidden(this.userSettings),

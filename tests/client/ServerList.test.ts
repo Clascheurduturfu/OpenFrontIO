@@ -2012,3 +2012,43 @@ describe("versionedPathForMismatchedGame", () => {
     expect(versionedPathForMismatchedGame("cAbCd12345", OLD)).toBeNull();
   });
 });
+
+describe("self-hosted dev reachability", () => {
+  it("probes same-origin /api/health instead of api.<domain>/cluster.json", async () => {
+    stubLocation("openfront.xinolab.fr");
+    setBootstrap({
+      gameEnv: "dev",
+      cluster: { a: { host: "openfront.xinolab.fr", numWorkers: 1 } },
+      instanceLetter: "a",
+      jwtAudience: "openfront.xinolab.fr",
+      serverHost: undefined,
+      siteHost: undefined,
+    });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: "ok" }, 200));
+
+    const status = await ensureServerList();
+    expect(status).toBe("fallback");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/health");
+    expect(backendReachable()).toBe(true);
+    expect(backendUnreachableConfirmed()).toBe(false);
+  });
+
+  it("still detects confirmed outage when /api/health fails twice", async () => {
+    stubLocation("openfront.xinolab.fr");
+    setBootstrap({
+      gameEnv: "dev",
+      cluster: { a: { host: "openfront.xinolab.fr", numWorkers: 1 } },
+      instanceLetter: "a",
+      jwtAudience: "openfront.xinolab.fr",
+      serverHost: undefined,
+      siteHost: undefined,
+    });
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+
+    await ensureServerList();
+    await retryServerList();
+    expect(backendReachable()).toBe(false);
+    expect(backendUnreachableConfirmed()).toBe(true);
+  });
+});
