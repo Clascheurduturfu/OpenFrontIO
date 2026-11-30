@@ -154,7 +154,8 @@ export class ServerEnv {
     return ServerEnv.workerPortByIndex(ServerEnv.workerIndex(gameID));
   }
   static workerPortByIndex(index: number): number {
-    return 3001 + index;
+    const base = Number(process.env.WORKER_PORT_BASE ?? 3001);
+    return base + index;
   }
   // Mint a game id under this deployment's instance letter.
   static generateGameId(): GameID {
