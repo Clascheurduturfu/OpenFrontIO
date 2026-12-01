@@ -66,8 +66,13 @@ import {
   type ResolvedCosmetic,
 } from "../../Cosmetics";
 import { isDesktopShell } from "../../DesktopShell";
+import { ClientEnv } from "../../ClientEnv";
 import { COSMETICS_CHANGED } from "../../Experiments";
 import { gamePortal } from "../../GamePortal";
+import {
+  awardActiveProfileMatchXp,
+  refreshLocalProfiles,
+} from "../../LocalProfiles";
 import "../../components/ProfileShare";
 import "../../components/PurchaseButton";
 import "../../components/SteamWishlist";
@@ -303,6 +308,7 @@ export class WinModal extends LitElement implements Controller {
   // A detach cut the end-of-game poll short; re-attaching restarts it (the
   // Win update that started it is delivered only once).
   private xpPollAborted = false;
+  private localProfileXpAwarded = false;
   // Whose XP the section shows: the Legend ceremony plays once per account.
   private xpPublicId: string | null = null;
   // The Legend ceremony, fetched only for a player who could become a Legend
@@ -1349,6 +1355,20 @@ export class WinModal extends LitElement implements Controller {
         !game.myPlayer() ||
         game.resumedFromSave()
       ) {
+        return;
+      }
+      if (ClientEnv.selfHostedMode()) {
+        if (game.config().gameConfig().gameType === GameType.Singleplayer) {
+          if (!this.localProfileXpAwarded && game.ticks() >= 10) {
+            this.localProfileXpAwarded = true;
+            void awardActiveProfileMatchXp({
+              won: this.isWin,
+              durationSec: Math.round(game.ticks() / 10),
+            });
+          }
+        } else if (gameOver) {
+          void refreshLocalProfiles();
+        }
         return;
       }
       const account = await resolveXpAccount();

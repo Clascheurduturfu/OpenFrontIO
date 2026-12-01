@@ -7,6 +7,7 @@ import {
 import { adjustForTeams } from "@openfront/engine-lib/game/TeamAssignment";
 import { CloseCode, CloseReason } from "@openfront/shared/CloseCodes";
 import { GameEnv } from "@openfront/shared/configuration/Env";
+import { packLevelBadge } from "@openfront/shared/LevelBadgeWire";
 import type { PlayerCardRefs } from "@openfront/shared/PlayerCardSchemas";
 import { generateID, replacer } from "@openfront/shared/SharedUtil";
 import {
@@ -224,6 +225,14 @@ export function registerListingRoute(opts: {
       }
       if (game.isPublic() || game.hasStarted()) {
         return res.status(409).json({ error: "Game cannot be listed" });
+      }
+      if (ServerEnv.selfHostedMode()) {
+        game.setListed(listed, { maxPlayers, noAutoStart: true });
+        log.info(`self-hosted lobby listing ${listed ? "enabled" : "disabled"}`, {
+          gameID: game.id,
+          maxPlayers,
+        });
+        return res.json({ listed });
       }
       // Listing is one-way for the host: players recruited from the lobby
       // browser must not lose the lobby they joined. Only the master delists
@@ -474,6 +483,9 @@ export async function startWorker() {
     if (game === null) {
       log.warn(`cannot create game, id ${id} already exists`);
       return res.status(409).json({ error: "Game ID already exists" });
+    }
+    if (ServerEnv.selfHostedMode()) {
+      game.setListed(true, { noAutoStart: true });
     }
 
     // Tell the previous game about its successor: it remembers the id (for
@@ -947,6 +959,32 @@ export async function startWorker() {
             admissionGuard.rollback();
             ws.close(CloseCode.Unauthorized, CloseReason.LoginRequired);
             return;
+          }
+          if (ServerEnv.selfHostedMode()) {
+            try {
+              const profileRes = await fetch(
+                `http://127.0.0.1:${ServerEnv.masterPort()}/api/profiles/${encodeURIComponent(persistentId)}`,
+                { signal: AbortSignal.timeout(500) },
+              );
+              if (profileRes.ok) {
+                const body = (await profileRes.json()) as {
+                  profile?: { level?: unknown };
+                };
+                const lvl = body?.profile?.level;
+                if (typeof lvl === "number" && Number.isInteger(lvl)) {
+                  const candidate: LevelBadge = {
+                    level: lvl,
+                    prestige: 0,
+                    legend: lvl >= 100,
+                  };
+                  if (packLevelBadge(candidate) !== undefined) {
+                    levelBadge = candidate;
+                  }
+                }
+              }
+            } catch {
+              // Fail open: guest or transient lookup miss simply shows no badge.
+            }
           }
         } else {
           // Verify token and get player permissions

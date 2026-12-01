@@ -7,9 +7,16 @@ import diceIcon from "../../resources/images/DiceIcon.svg?raw";
 import { translateText } from "../client/Utils";
 import { getUserMe, invalidateUserMe } from "./Api";
 import { checkClanTagOwnership } from "./ClanApi";
+import { ClientEnv } from "./ClientEnv";
 import { verifiedBadge } from "./components/ui/VerifiedBadge";
 import { gamePortal } from "./GamePortal";
 import { showInGameAlert, showInGameConfirm } from "./InGameModal";
+import {
+  getActiveProfile,
+  LOCAL_PROFILE_CHANGED,
+  LocalProfileChangedDetail,
+  renameActiveProfile,
+} from "./LocalProfiles";
 import {
   accountNameHeld,
   accountVerifiedName,
@@ -193,6 +200,7 @@ export class UsernameInput extends LitElement {
   // refresh can overlap, and the older one settling last would reinstate the
   // membership the newer one just corrected.
   private userMeGen = 0;
+  private profileRenameTimer: number | null = null;
 
   // Resolves once the one-shot Steam name-seed (or, where a portal's name is
   // kept, the account name lookup) has settled, and immediately for everyone
@@ -637,6 +645,10 @@ export class UsernameInput extends LitElement {
     document.addEventListener("pointerdown", this.handleDocumentPointerDown, {
       capture: true,
     });
+    document.addEventListener(
+      LOCAL_PROFILE_CHANGED,
+      this.handleLocalProfileChanged as EventListener,
+    );
     for (const type of CLAN_MEMBERSHIP_EVENTS) {
       document.addEventListener(type, this.handleClanMembershipChange);
     }
@@ -670,6 +682,14 @@ export class UsernameInput extends LitElement {
     // ours to overwrite; a name the player typed never is.
     const reseedable = this.onSteam && this.storedNameIsGenerated();
     this.loadStoredUsername();
+    if (ClientEnv.selfHostedMode()) {
+      const activeProfile = getActiveProfile();
+      if (activeProfile && this.baseUsername !== activeProfile.name) {
+        this.baseUsername = activeProfile.name;
+        this.usernameIsGenerated = false;
+        this.validateAndStore();
+      }
+    }
     // On Poki and CrazyGames the account username is applied here but never
     // persisted (see keepsName), so logging out — which reloads the whole page
     // — falls back to a fresh guest username instead of keeping the account
@@ -747,6 +767,14 @@ export class UsernameInput extends LitElement {
         capture: true,
       },
     );
+    document.removeEventListener(
+      LOCAL_PROFILE_CHANGED,
+      this.handleLocalProfileChanged as EventListener,
+    );
+    if (this.profileRenameTimer !== null) {
+      clearTimeout(this.profileRenameTimer);
+      this.profileRenameTimer = null;
+    }
     for (const type of CLAN_MEMBERSHIP_EVENTS) {
       document.removeEventListener(type, this.handleClanMembershipChange);
     }
@@ -1097,6 +1125,11 @@ export class UsernameInput extends LitElement {
   // Name field. Verified play swaps the free-text input for a badge-led chip so
   // the state reads as "this is my account name", not "the input broke".
   private renderNameControl() {
+    if (ClientEnv.selfHostedMode()) {
+      return html`
+        ${this.renderNameInput()} ${this.renderRandomNameButton()}
+      `;
+    }
     return html`
       ${
         this.verifiedActive ? this.renderVerifiedChip() : this.renderNameInput()
@@ -1303,6 +1336,32 @@ export class UsernameInput extends LitElement {
     this.startClanCheck();
   }
 
+  private handleLocalProfileChanged = (
+    event: CustomEvent<LocalProfileChangedDetail>,
+  ) => {
+    if (!ClientEnv.selfHostedMode()) return;
+    const profile = event.detail?.profile;
+    if (!profile) return;
+    if (this.baseUsername !== profile.name) {
+      this.baseUsername = profile.name;
+      this.usernameIsGenerated = false;
+      this.validateAndStore();
+    }
+  };
+
+  private scheduleProfileRenameSync(trimmedBase: string) {
+    if (!ClientEnv.selfHostedMode()) return;
+    const active = getActiveProfile();
+    if (!active || active.name === trimmedBase) return;
+    if (this.profileRenameTimer !== null) {
+      clearTimeout(this.profileRenameTimer);
+    }
+    this.profileRenameTimer = window.setTimeout(() => {
+      this.profileRenameTimer = null;
+      void renameActiveProfile(trimmedBase);
+    }, 600);
+  }
+
   private handleUsernameChange(e: Event) {
     const input = e.target as HTMLInputElement;
     const originalValue = input.value;
@@ -1324,6 +1383,10 @@ export class UsernameInput extends LitElement {
     // Typed by the player, so no longer ours to reseed over.
     this.usernameIsGenerated = false;
     this.validateAndStore();
+    const trimmed = val.trim();
+    if (validateUsername(trimmed).isValid) {
+      this.scheduleProfileRenameSync(trimmed);
+    }
   }
 
   private validateAndStore() {

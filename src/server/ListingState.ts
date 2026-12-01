@@ -18,6 +18,8 @@ export class ListingState {
   private listedAt?: number;
   // Host-chosen time from listing to auto-start; defaults to the maximum.
   private autoStartMs?: number;
+  // Self-hosted open custom lobbies never auto-start on a timer or fill.
+  private noAutoStart = false;
   // Featured lobbies: a label shown instead of the map name, an accent for
   // the row, and a longer auto-start deadline.
   private label?: string;
@@ -31,7 +33,11 @@ export class ListingState {
     return this.listed;
   }
 
-  setListed(listed: boolean, autoStartMs?: number): void {
+  hasNoAutoStart(): boolean {
+    return this.noAutoStart;
+  }
+
+  setListed(listed: boolean, autoStartMs?: number, noAutoStart = false): void {
     if (this.listed === listed) {
       // Duplicate toggles must not extend the auto-start deadline.
       return;
@@ -39,6 +45,7 @@ export class ListingState {
     this.listed = listed;
     this.listedAt = listed ? Date.now() : undefined;
     this.autoStartMs = listed ? autoStartMs : undefined;
+    this.noAutoStart = listed ? noAutoStart : false;
     if (!listed) this.queuedAt = undefined;
   }
 
@@ -59,7 +66,9 @@ export class ListingState {
   // Deadline after which a listed lobby starts automatically, so hosts
   // can't sit on a public listing indefinitely.
   autoStartAt(): number | undefined {
-    if (!this.listed || this.listedAt === undefined) return undefined;
+    if (!this.listed || this.listedAt === undefined || this.noAutoStart) {
+      return undefined;
+    }
     if (this.queuedAt !== undefined) return undefined;
     return (
       this.listedAt +

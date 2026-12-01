@@ -18,7 +18,7 @@ const COPIED =
  *  as long as its animation runs, so the button holds no state of its own.
  *  The line after it says the same to a screen reader, which sees no change
  *  in the button. */
-export const OPS_MOD_VERSION = "OPS v0.1.1";
+export const OPS_MOD_VERSION = "OPS v0.1.2";
 
 export function gameIdButton(id: string, className = ""): TemplateResult {
   return html`

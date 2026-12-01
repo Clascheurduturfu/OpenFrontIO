@@ -98,6 +98,7 @@ import "./HomepagePromos";
 import type { HomepagePromos } from "./HomepagePromos";
 import type { HostLobbyModal as HostPrivateLobbyModal } from "./HostLobbyModal";
 import { showInGameAlert, showInGameConfirm } from "./InGameModal";
+import { initLocalProfiles, refreshLocalProfiles } from "./LocalProfiles";
 import type { JoinLobbyModal } from "./JoinLobbyModal";
 // The LangSelector class is used as a type; retain this for registration.
 // oxlint-disable-next-line import/no-duplicates -- Required custom-element registration.
@@ -600,6 +601,9 @@ class Client {
     // never waits on a fetch (docs/MultiServer.md, "Server list v2"). It
     // never throws and keeps itself alive with a heartbeat afterwards.
     startServerListPolling();
+    if (ClientEnv.selfHostedMode()) {
+      void initLocalProfiles();
+    }
 
     // Prefetch turnstile token so it is available when the user joins a lobby.
     // Steam has no Turnstile script and is server-side exempt (a
@@ -696,6 +700,9 @@ class Client {
         // menuGoneForJoin: a join closed the editor and goes home without
         // reaching a lobby, so neither the editor nor lobbyHandle is left.
         setInGameSignal(false);
+    if (ClientEnv.selfHostedMode()) {
+      void refreshLocalProfiles();
+    }
       }
       if (this.lobbyHandle !== null) {
         // Leaving a game by navigating away (the popstate path's
@@ -705,6 +712,9 @@ class Client {
         // the shell's updater lives in the main process and would stay paused
         // forever -- no downloads, no polling -- for the rest of the session.
         setInGameSignal(false);
+    if (ClientEnv.selfHostedMode()) {
+      void refreshLocalProfiles();
+    }
         this.lobbyHandle.stop(true);
         await gamePortal.gameplayStop();
       }
@@ -2133,6 +2143,9 @@ class Client {
       console.log("joining lobby, stopping existing game");
       this.lobbyHandle.stop(true);
       setInGameSignal(false);
+    if (ClientEnv.selfHostedMode()) {
+      void refreshLocalProfiles();
+    }
     }
     if (lobby.source === "public") {
       // Awaited so the modal opens before the join goes on to close it. A
@@ -2602,6 +2615,9 @@ class Client {
     }
 
     setInGameSignal(false);
+    if (ClientEnv.selfHostedMode()) {
+      void refreshLocalProfiles();
+    }
 
     // The inverse of the game-start teardown. Every other exit from a started
     // game navigates, and the reload did this implicitly; this path leaves in

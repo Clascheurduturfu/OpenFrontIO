@@ -181,8 +181,17 @@ export class ClientEnv {
       // Absent on the web build (falls back to same-origin window.location).
       serverHost: bc.serverHost,
       siteHost: bc.siteHost,
+      selfHostedMode: bc.selfHostedMode === true,
     };
     return ClientEnv.values;
+  }
+
+  static selfHostedMode(): boolean {
+    try {
+      return ClientEnv.get().selfHostedMode === true;
+    } catch {
+      return false;
+    }
   }
 
   // TODO: the following methods are duplicated on ServerEnv. The two classes
@@ -678,4 +687,5 @@ export interface ClientEnvValues {
   gitCommit: string;
   serverHost?: string;
   siteHost?: string;
+  selfHostedMode?: boolean;
 }

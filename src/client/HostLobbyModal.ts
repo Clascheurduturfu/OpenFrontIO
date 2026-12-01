@@ -354,7 +354,7 @@ export class HostLobbyModal extends BaseModal {
         class="flex items-center rounded-full border border-white/10 bg-white/5 p-0.5 shrink-0"
       >
         ${
-          this.publiclyListed
+          this.publiclyListed && !ClientEnv.selfHostedMode()
             ? nothing
             : segment("host_modal.visibility_private", false)
         }
@@ -367,7 +367,7 @@ export class HostLobbyModal extends BaseModal {
   // Listed lobbies only: pay plutonium to put the lobby in the public
   // Special queue, right behind the lobby that's counting down.
   private renderQueueButton() {
-    if (!this.publiclyListed) return nothing;
+    if (!this.publiclyListed || ClientEnv.selfHostedMode()) return nothing;
     if (this.queued) {
       return html`<span
         class="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full bg-green-500/15 text-green-400 border border-green-500/30 shrink-0"
@@ -456,6 +456,10 @@ export class HostLobbyModal extends BaseModal {
     }
     if (isPublic && !this.canListPublicly) {
       this.showSubscriptionRequired = true;
+      return;
+    }
+    if (ClientEnv.selfHostedMode()) {
+      void this.handlePublicListingToggle(isPublic);
       return;
     }
     if (isPublic) {
@@ -630,7 +634,7 @@ export class HostLobbyModal extends BaseModal {
       // A join whitelist and public listing are mutually exclusive (the
       // server rejects both combinations), so the control disappears while
       // the lobby is listed.
-      ...(this.publiclyListed
+      ...(this.publiclyListed && !ClientEnv.selfHostedMode()
         ? []
         : [
             html`<toggle-input-card
@@ -691,7 +695,7 @@ export class HostLobbyModal extends BaseModal {
         >
           <jj-tracker class="mb-6"></jj-tracker>
           ${
-            this.publiclyListed
+            this.publiclyListed && !ClientEnv.selfHostedMode()
               ? html`<div
                   class="mb-6 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-300"
                 >
@@ -703,7 +707,7 @@ export class HostLobbyModal extends BaseModal {
                they are frozen (the server rejects changes too). -->
           <game-config-settings
             class="block"
-            .locked=${this.publiclyListed}
+            .locked=${this.publiclyListed && !ClientEnv.selfHostedMode()}
             .sectionGapClass=${"space-y-10"}
             .settings=${{
               map: {
@@ -782,7 +786,7 @@ export class HostLobbyModal extends BaseModal {
                   // Host cheats and public listing are mutually exclusive
                   // (the server rejects both combinations), so the controls
                   // disappear while the lobby is listed.
-                  ...(this.publiclyListed
+                  ...(this.publiclyListed && !ClientEnv.selfHostedMode()
                     ? []
                     : [
                         {
@@ -795,7 +799,9 @@ export class HostLobbyModal extends BaseModal {
               },
               hostCheats: {
                 titleKey: "host_modal.host_cheats",
-                visible: this.hostCheatsEnabled && !this.publiclyListed,
+                visible:
+                  this.hostCheatsEnabled &&
+                  (!this.publiclyListed || ClientEnv.selfHostedMode()),
                 toggles: [
                   {
                     labelKey: "game_settings.infinite_gold",
@@ -942,10 +948,14 @@ export class HostLobbyModal extends BaseModal {
     // can re-arm it and disconnect the host mid game-start.
     this.leaveLobbyOnClose = true;
     this.startLobbyUpdates();
+    if (ClientEnv.selfHostedMode()) {
+      this.canListPublicly = true;
+    }
     void getUserMe().then((userMe) => {
       // Dev skips the entitlement gate (matching the server) so the
       // listing flow is testable locally.
       this.canListPublicly =
+        ClientEnv.selfHostedMode() ||
         ClientEnv.env() === GameEnv.Dev ||
         (userMe !== false && userMe.player.canCreatePublicLobbies);
       this.hardBalance =

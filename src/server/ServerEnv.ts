@@ -358,4 +358,10 @@ export class ServerEnv {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
   }
+  static selfHostedMode(): boolean {
+    return process.env.SELF_HOSTED_MODE === "1";
+  }
+  static masterPort(): number {
+    return Number(process.env.MASTER_PORT ?? 3000);
+  }
 }

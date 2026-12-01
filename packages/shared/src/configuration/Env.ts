@@ -43,6 +43,7 @@ declare global {
       // standalone deployments (beta, branch previews, dev), desktop, and
       // static pages.
       siteHost?: string;
+      selfHostedMode?: boolean;
     };
   }
 }

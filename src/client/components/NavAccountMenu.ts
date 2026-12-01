@@ -1,5 +1,9 @@
 import { Progress, UserMeResponse } from "@openfront/shared/ApiSchemas";
 import {
+  computeProfileProgress,
+  LocalProfile,
+} from "@openfront/shared/LocalProfiles";
+import {
   html,
   LitElement,
   nothing,
@@ -11,8 +15,21 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { hasLinkedIdentity } from "../AccountIdentity";
 import { logOut } from "../Auth";
+import { ClientEnv } from "../ClientEnv";
 import { gamePortal, type PortalUser } from "../GamePortal";
 import { showInGameConfirm } from "../InGameModal";
+import {
+  createLocalProfile,
+  deleteLocalProfile,
+  getActiveProfile,
+  getCachedProfiles,
+  initLocalProfiles,
+  LOCAL_PROFILE_CHANGED,
+  LocalProfileChangedDetail,
+  refreshLocalProfiles,
+  renameActiveProfile,
+  selectLocalProfile,
+} from "../LocalProfiles";
 import {
   latestUserMeResponse,
   updateAccountNavButton,
@@ -100,6 +117,12 @@ export class NavAccountMenu extends LitElement {
 
   @state() private menuOpen = false;
   @state() private userMeResponse: UserMeResponse | false = false;
+  @state() private localProfile: LocalProfile | null = null;
+  @state() private localProfiles: LocalProfile[] = [];
+  @state() private newProfileName = "";
+  @state() private editingProfileName = false;
+  @state() private renameDraft = "";
+  @state() private profileBusy = false;
   // Portal identities come from the SDK, not our user object.
   @state() private portalUser: PortalUser | null = null;
 
@@ -140,12 +163,23 @@ export class NavAccountMenu extends LitElement {
       PROVISIONAL_PROGRESS_CHANGED,
       this.handleProvisionalChanged,
     );
+    document.addEventListener(
+      LOCAL_PROFILE_CHANGED,
+      this.handleLocalProfileChanged as EventListener,
+    );
     document.addEventListener("click", this.handleDocumentClick);
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("showPage", this.closeMenu);
     // The panel is positioned from the trigger's box, so a resize would leave
     // it stranded — close instead of tracking.
     window.addEventListener("resize", this.closeMenu);
+
+    if (ClientEnv.selfHostedMode()) {
+      this.localProfile = getActiveProfile();
+      this.localProfiles = getCachedProfiles();
+      void initLocalProfiles();
+      return;
+    }
 
     // Auth resolves once, early. A menu created after that (a re-rendered play
     // page, a reconnected element) would otherwise sit on its initial
@@ -169,6 +203,10 @@ export class NavAccountMenu extends LitElement {
     document.removeEventListener(
       PROVISIONAL_PROGRESS_CHANGED,
       this.handleProvisionalChanged,
+    );
+    document.removeEventListener(
+      LOCAL_PROFILE_CHANGED,
+      this.handleLocalProfileChanged as EventListener,
     );
     document.removeEventListener("click", this.handleDocumentClick);
     window.removeEventListener("keydown", this.handleKeyDown);
@@ -313,6 +351,13 @@ export class NavAccountMenu extends LitElement {
     this.provisionalRev++;
   };
 
+  private handleLocalProfileChanged = (
+    event: CustomEvent<LocalProfileChangedDetail>,
+  ) => {
+    this.localProfile = event.detail?.profile ?? getActiveProfile();
+    this.localProfiles = event.detail?.profiles ?? getCachedProfiles();
+  };
+
   private handleUserMeResponse = (
     event: CustomEvent<UserMeResponse | false>,
   ) => {
@@ -366,6 +411,10 @@ export class NavAccountMenu extends LitElement {
     e.preventDefault();
     e.stopPropagation();
     this.menuOpen = !this.menuOpen;
+    if (this.menuOpen && ClientEnv.selfHostedMode()) {
+      this.editingProfileName = false;
+      void refreshLocalProfiles();
+    }
   };
 
   private items(): MenuItem[] {
@@ -521,6 +570,13 @@ export class NavAccountMenu extends LitElement {
   }
 
   render(): TemplateResult {
+    if (ClientEnv.selfHostedMode()) {
+      return html`
+        <div class="relative" data-account-nav>
+          ${this.renderLocalProfileTrigger()}
+        </div>
+      `;
+    }
     return html`
       <div class="relative" data-account-nav>
         ${
@@ -532,7 +588,308 @@ export class NavAccountMenu extends LitElement {
     `;
   }
 
+  private renderLocalProfileTrigger(): TemplateResult {
+    const profile = this.localProfile;
+    const isMobile = this.variant === "mobile";
+    return html`
+      <button
+        data-account-trigger
+        data-local-profile-trigger
+        aria-haspopup="menu"
+        aria-expanded=${this.menuOpen ? "true" : "false"}
+        @click=${this.handleTriggerClick}
+        class="relative h-10 rounded-full flex items-center justify-center gap-2 px-3 bg-white/5 border border-white/20 text-white/90 hover:bg-white/10 hover:text-white cursor-pointer transition-colors"
+        title="Profiles"
+      >
+        ${
+          profile
+            ? html`
+                <level-badge
+                  .level=${profile.level}
+                  .prestige=${0}
+                  .legend=${profile.level >= 100}
+                  .size=${isMobile ? 20 : 22}
+                ></level-badge>
+                <span
+                  class="max-w-[110px] truncate text-xs font-semibold normal-case tracking-normal text-white"
+                  >${profile.name}</span
+                >
+                ${
+                  isMobile
+                    ? nothing
+                    : html`<span
+                        class="text-[11px] font-bold text-malibu-blue tabular-nums"
+                        >Lv.${profile.level}</span
+                      >`
+                }
+              `
+            : html`
+                <span class="w-4 h-4 shrink-0">${iconUser}</span>
+                <span
+                  class="text-xs font-semibold normal-case tracking-normal text-white/85"
+                >
+                  ${isMobile ? "Profile" : "Select Profile"}
+                </span>
+              `
+        }
+        ${this.renderChevron()}
+      </button>
+    `;
+  }
+
+  private async handleCreateLocalProfile(e: Event): Promise<void> {
+    e.preventDefault();
+    if (this.profileBusy) return;
+    const trimmed = this.newProfileName.trim();
+    if (!trimmed) return;
+    this.profileBusy = true;
+    const result = await createLocalProfile(trimmed);
+    this.profileBusy = false;
+    if (result.ok) {
+      this.newProfileName = "";
+      showToast(`Profile "${result.profile.name}" ready`, "green");
+    } else if (result.error === "name_taken") {
+      showToast("That profile name is already taken", "red");
+    } else {
+      showToast("Invalid profile name", "red");
+    }
+  }
+
+  private async handleRenameLocalProfile(e: Event): Promise<void> {
+    e.preventDefault();
+    if (this.profileBusy) return;
+    const trimmed = this.renameDraft.trim();
+    if (!trimmed) return;
+    this.profileBusy = true;
+    const result = await renameActiveProfile(trimmed);
+    this.profileBusy = false;
+    if (result.ok) {
+      this.editingProfileName = false;
+      showToast(`Renamed to "${result.profile.name}"`, "green");
+    } else if (result.error === "name_taken") {
+      showToast("That profile name is already taken", "red");
+    } else {
+      showToast("Could not rename profile", "red");
+    }
+  }
+
+  private async handleDeleteLocalProfile(
+    e: Event,
+    profile: LocalProfile,
+  ): Promise<void> {
+    e.stopPropagation();
+    const ok = await showInGameConfirm(
+      `Delete profile "${profile.name}" (Level ${profile.level})?`,
+      {
+        heading: "Delete profile",
+        confirmText: "Delete",
+      },
+    );
+    if (!ok) return;
+    const deleted = await deleteLocalProfile(profile.id);
+    if (deleted) {
+      showToast(`Deleted "${profile.name}"`, "green");
+    }
+  }
+
+  private renderLocalProfileMenu(): TemplateResult {
+    const active = this.localProfile;
+    const profiles = this.localProfiles;
+    const activeProg = active ? computeProfileProgress(active.xp) : null;
+    const activePct = activeProg
+      ? levelFraction(activeProg.xpInLevel, activeProg.xpForNext) * 100
+      : 0;
+
+    return html`
+      <div
+        role="menu"
+        aria-label="Profiles"
+        class="w-[19.5rem] max-w-[calc(100vw-1rem)] rounded-xl border border-white/15 bg-zinc-900 shadow-2xl overflow-hidden text-white normal-case tracking-normal"
+      >
+        ${
+          active && activeProg
+            ? html`
+                <div class="p-3.5 border-b border-white/10 bg-white/[0.04]">
+                  <div class="flex items-center gap-3">
+                    <level-badge
+                      .level=${active.level}
+                      .prestige=${0}
+                      .legend=${active.level >= 100}
+                      .size=${34}
+                    ></level-badge>
+                    <div class="min-w-0 flex-1">
+                      ${
+                        this.editingProfileName
+                          ? html`
+                              <form
+                                @submit=${(e: Event) =>
+                                  void this.handleRenameLocalProfile(e)}
+                                class="flex items-center gap-1.5"
+                              >
+                                <input
+                                  type="text"
+                                  maxlength="24"
+                                  .value=${this.renameDraft}
+                                  @input=${(e: Event) => {
+                                    this.renameDraft = (
+                                      e.target as HTMLInputElement
+                                    ).value;
+                                  }}
+                                  class="min-w-0 flex-1 rounded bg-black/50 border border-white/20 px-2 py-1 text-sm text-white focus:border-malibu-blue focus:outline-none"
+                                />
+                                <button
+                                  type="submit"
+                                  ?disabled=${this.profileBusy}
+                                  class="rounded bg-malibu-blue px-2 py-1 text-xs font-bold text-white hover:bg-aquarius cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                              </form>
+                            `
+                          : html`
+                              <div class="flex items-center gap-1.5">
+                                <span
+                                  class="truncate text-sm font-bold text-white"
+                                  >${active.name}</span
+                                >
+                                <button
+                                  type="button"
+                                  title="Rename profile"
+                                  @click=${() => {
+                                    this.renameDraft = active.name;
+                                    this.editingProfileName = true;
+                                  }}
+                                  class="rounded px-1.5 py-0.5 text-[10px] font-semibold text-white/50 hover:bg-white/10 hover:text-white cursor-pointer"
+                                >
+                                  Rename
+                                </button>
+                              </div>
+                            `
+                      }
+                      <div
+                        class="mt-0.5 flex items-center gap-2 text-xs text-white/65 tabular-nums"
+                      >
+                        <span class="font-semibold text-malibu-blue"
+                          >Level ${active.level}</span
+                        >
+                        <span>·</span>
+                        <span
+                          >${xpProgressText(
+                            activeProg.xpInLevel,
+                            activeProg.xpForNext,
+                          )}</span
+                        >
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2.5">
+                    ${xpBar(activePct, { heightClass: "h-1.5" })}
+                  </div>
+                  <div
+                    class="mt-2 flex items-center justify-between text-[11px] text-white/50 tabular-nums"
+                  >
+                    <span>Games: ${active.gamesPlayed}</span>
+                    <span>Wins: ${active.wins}</span>
+                  </div>
+                </div>
+              `
+            : html`
+                <div
+                  class="px-4 py-3 border-b border-white/10 text-xs text-white/65"
+                >
+                  Pick a profile or create one to sync your name & level.
+                </div>
+              `
+        }
+
+        <div class="max-h-56 overflow-y-auto divide-y divide-white/5">
+          ${
+            profiles.length === 0
+              ? html`<div class="px-4 py-3 text-xs text-white/45">
+                  No profiles yet. Create one below!
+                </div>`
+              : profiles.map((p) => {
+                  const isActive = p.id === active?.id;
+                  return html`
+                    <div
+                      class="group flex items-center gap-2.5 px-3.5 py-2.5 transition-colors ${
+                        isActive
+                          ? "bg-malibu-blue/15"
+                          : "hover:bg-white/10 cursor-pointer"
+                      }"
+                      @click=${() => {
+                        selectLocalProfile(p.id);
+                        this.editingProfileName = false;
+                        this.menuOpen = false;
+                        closeMobileSidebar();
+                      }}
+                    >
+                      <level-badge
+                        .level=${p.level}
+                        .prestige=${0}
+                        .legend=${p.level >= 100}
+                        .size=${22}
+                      ></level-badge>
+                      <span class="min-w-0 flex-1 truncate text-sm font-medium">
+                        ${p.name}
+                      </span>
+                      <span
+                        class="text-xs font-bold text-white/60 tabular-nums"
+                      >
+                        Lv.${p.level}
+                      </span>
+                      ${
+                        isActive
+                          ? html`<span
+                              class="rounded bg-malibu-blue/25 px-1.5 py-0.5 text-[10px] font-bold text-malibu-blue"
+                              >Active</span
+                            >`
+                          : html`<button
+                              type="button"
+                              title="Delete profile"
+                              @click=${(e: Event) =>
+                                void this.handleDeleteLocalProfile(e, p)}
+                              class="opacity-0 group-hover:opacity-100 rounded p-1 text-white/40 hover:bg-red-500/20 hover:text-red-300 transition-opacity cursor-pointer"
+                            >
+                              ×
+                            </button>`
+                      }
+                    </div>
+                  `;
+                })
+          }
+        </div>
+
+        <form
+          @submit=${(e: Event) => void this.handleCreateLocalProfile(e)}
+          class="p-3 border-t border-white/10 bg-black/25 flex items-center gap-2"
+        >
+          <input
+            type="text"
+            maxlength="24"
+            placeholder="New profile name..."
+            .value=${this.newProfileName}
+            @input=${(e: Event) => {
+              this.newProfileName = (e.target as HTMLInputElement).value;
+            }}
+            class="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-sm text-white placeholder-white/35 focus:border-malibu-blue focus:outline-none"
+          />
+          <button
+            type="submit"
+            ?disabled=${this.profileBusy || !this.newProfileName.trim()}
+            class="shrink-0 rounded-lg bg-malibu-blue px-3 py-1.5 text-xs font-bold text-white hover:bg-aquarius disabled:opacity-40 cursor-pointer"
+          >
+            Create
+          </button>
+        </form>
+      </div>
+    `;
+  }
+
   private renderMenu(): TemplateResult {
+    if (ClientEnv.selfHostedMode()) {
+      return this.renderLocalProfileMenu();
+    }
     return html`
       <!-- No vertical padding on the panel: items run edge to edge so a hovered
            row (the red Log out especially) fills the corner instead of leaving

@@ -1,4 +1,4 @@
-# Améliorations — OpenFrontIO Private Ops (`v0.1.1-ops`)
+# Améliorations — OpenFrontIO Private Ops (`v0.1.2-ops`)
 
 Liste complète des ajouts et modifications apportés sur ce fork pour jouer en **Private Room** entre potes sur **`https://openfront.xinolab.fr`**.
 
@@ -69,3 +69,17 @@ Liste complète des ajouts et modifications apportés sur ce fork pour jouer en 
 - **Fix mode self-hosted ("offline")** : en environnement `dev` servi par le propre serveur de jeu, `ServerList.ts` sonde `/api/health` en même origine au lieu de `api.<domaine>/cluster.json`, débloquant la création/jonction de Private Rooms sans dépendre de l'API Cloudflare officielle.
 - **Endpoint interne d'activité** : `/internal/active_clients` (strictement limité à `127.0.0.1` sur le Worker) remontant le nombre réel de joueurs connectés en lobby/partie.
 - **Déploiement automatique intelligent (Option B)** : timer systemd sur `4ocpu` qui vérifie `origin/main` toutes les 30 s, attend que `activeClients == 0` pour ne **jamais couper une partie en cours**, puis pull, build (`vite build` + `buildAssetHashes`) et redémarre proprement `openfront.service`.
+
+---
+
+## 7. Profils partagés sans mot de passe & Custom Lobbies sur l'accueil (`v0.1.2-ops`)
+
+- **Profils simplifiés (`SELF_HOSTED_MODE=1`)** : remplace l'ancien système de compte OAuth/mot de passe par un sélecteur de profil ultra simple directement dans la barre du haut (`NavAccountMenu`) :
+  - **Création & sélection en 1 clic** sans mot de passe (`POST /api/profiles`, stockage persistant hors repo dans `~/.openfront-profiles.json`).
+  - **Synchro pseudo + niveau** : ton pseudo et ton niveau suivent ton profil sur n'importe quel navigateur/appareil, avec renommage direct depuis l'input ou le menu profil.
+  - **XP & badge de niveau** : chaque partie (multi sur le serveur via `GameServer.archiveGame`, ou solo) rapporte de l'XP (`40` base + bonus durée + `+100` victoire) et affiche ton `<level-badge>` dans les lobbies et en jeu.
+- **Custom Lobbies directement sur l'écran principal** :
+  - Chaque lobby créé via **Create Lobby** apparaît automatiquement sur les cartes de la page d'accueil (avec badge `CUSTOM` et `OPEN · HOST`, sans aucun timer d'auto-start imposé).
+  - Le créateur garde le contrôle total en direct (**modifier carte, mode, bots, Fog of War, triches… même une fois listé**) et lance la partie **uniquement quand il clique sur Start**.
+  - Un bouton permet toujours de repasser le lobby en **Private** (lien uniquement) si besoin, et un lobby custom abandonné par son hôte disparaît aussitôt de l'accueil.
+

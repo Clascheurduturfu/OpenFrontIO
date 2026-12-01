@@ -683,13 +683,26 @@ export class GameModeSelector extends LitElement {
     const ffa = this.lobbies?.games?.["ffa"]?.[0];
     const teams = this.lobbies?.games?.["team"]?.[0];
     const special = this.lobbies?.games?.["special"]?.[0];
+    const hosted = this.lobbies?.games?.["hosted"] ?? [];
+
+    // Promote active custom/hosted lobbies directly onto the main screen:
+    // the newest/first hosted lobby takes the Hero slot, and remaining slots
+    // fill cleanly with extra hosted lobbies first, then Special / Teams / FFA
+    // without duplicates.
+    const hero = hosted[0] ?? ffa;
+    const rightCandidates = [...hosted.slice(1), teams, special, ffa].filter(
+      (g): g is PublicGameInfo => Boolean(g && g.gameConfig && g.gameID !== hero?.gameID),
+    );
+    const rightTop = rightCandidates[0];
+    const rightBottom = rightCandidates[1];
+
     // A lone secondary card takes both of the column's card rows.
     const cardRows =
-      teams && special
-        ? { special: "sm:row-start-2", teams: "sm:row-start-3" }
+      rightTop && rightBottom
+        ? { top: "sm:row-start-2", bottom: "sm:row-start-3" }
         : {
-            special: "sm:row-start-2 sm:row-span-2",
-            teams: "sm:row-start-2 sm:row-span-2",
+            top: "sm:row-start-2 sm:row-span-2",
+            bottom: "sm:row-start-2 sm:row-span-2",
           };
 
     // DOM is in phone order; sm+ places the same elements onto a grid and
@@ -763,8 +776,11 @@ export class GameModeSelector extends LitElement {
 
         <div class="min-w-0 sm:col-start-1 sm:row-start-1">
           ${
-            ffa?.gameConfig
-              ? this.renderLobbyCard(ffa, getGameModeLabel(ffa.gameConfig))
+            hero?.gameConfig
+              ? this.renderLobbyCard(
+                  hero,
+                  this.formatLobbySubtitle(hero),
+                )
               : this.offlineForLobbies()
                 ? this.renderLobbiesUnavailable()
                 : this.lobbies === null
@@ -788,21 +804,21 @@ export class GameModeSelector extends LitElement {
           class="flex flex-col gap-4 sm:compact:gap-3 min-w-0 sm:grid sm:grid-rows-[auto_1fr_1fr] sm:row-start-1 sm:min-h-0 sm:[reading-flow:grid-rows] sm:col-start-2 sm:compact:row-end-3 sm:compact:grid-rows-[auto_minmax(7.5rem,1fr)_minmax(7.5rem,1fr)]"
         >
           ${
-            teams
-              ? html`<div class="min-w-0 sm:min-h-0 ${cardRows.teams}">
+            rightTop
+              ? html`<div class="min-w-0 sm:min-h-0 ${cardRows.top}">
                   ${this.renderLobbyCard(
-                    teams,
-                    getGameModeLabel(teams.gameConfig!),
+                    rightTop,
+                    this.formatLobbySubtitle(rightTop),
                   )}
                 </div>`
               : nothing
           }
           ${
-            special
-              ? html`<div class="min-w-0 sm:min-h-0 ${cardRows.special}">
+            rightBottom
+              ? html`<div class="min-w-0 sm:min-h-0 ${cardRows.bottom}">
                   ${this.renderLobbyCard(
-                    special,
-                    getGameModeLabel(special.gameConfig!),
+                    rightBottom,
+                    this.formatLobbySubtitle(rightBottom),
                   )}
                 </div>`
               : nothing
@@ -1036,6 +1052,14 @@ export class GameModeSelector extends LitElement {
     return lobby.gameID === ffa?.gameID;
   }
 
+  private formatLobbySubtitle(lobby: PublicGameInfo): string {
+    const mode = getGameModeLabel(lobby.gameConfig!);
+    if (lobby.publicGameType === "hosted") {
+      return `CUSTOM · ${mode}`;
+    }
+    return mode;
+  }
+
   private getLobbyTimeDisplay(
     lobby: PublicGameInfo,
     isJoining: boolean,
@@ -1043,6 +1067,12 @@ export class GameModeSelector extends LitElement {
     if (isJoining) {
       return {
         text: translateText("public_lobby.connecting"),
+        uppercase: true,
+      };
+    }
+    if (lobby.publicGameType === "hosted" && lobby.startsAt === undefined) {
+      return {
+        text: "OPEN · HOST",
         uppercase: true,
       };
     }
@@ -1116,6 +1146,16 @@ export class GameModeSelector extends LitElement {
     if (!this.validateUsername()) return;
     if (!canJoinTrustedLobby(lobby, this.viewerTrusted)) {
       this.showTrustRequired = true;
+      return;
+    }
+
+    if (lobby.publicGameType === "hosted") {
+      whenModalLoaded("join-lobby-modal", () => {
+        if (this.inLobby) return;
+        (document.querySelector("join-lobby-modal") as JoinLobbyModal)?.open({
+          lobbyId: lobby.gameID,
+        });
+      });
       return;
     }
 

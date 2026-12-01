@@ -25,6 +25,7 @@ import { fetchMapWeights, MAP_WEIGHTS_POLL_MS } from "./MapWeights";
 import { MasterLobbyService } from "./MasterLobbyService";
 import { setNoStoreHeaders } from "./NoStoreHeaders";
 import { startPolling } from "./PollingLoop";
+import { ProfileStore } from "./ProfileStore";
 import { renderAppShell } from "./RenderHtml";
 import { ServerEnv } from "./ServerEnv";
 import { applyStaticAssetCacheControl } from "./StaticAssetCache";
@@ -150,6 +151,89 @@ app.get(
 app.use("/api", (_req, res, next) => {
   setNoStoreHeaders(res);
   next();
+});
+
+const profileStore = new ProfileStore();
+
+app.get("/api/profiles", (_req, res) => {
+  if (!ServerEnv.selfHostedMode()) {
+    return res.status(404).json({ error: "Not enabled" });
+  }
+  res.json({ profiles: profileStore.list() });
+});
+
+app.get("/api/profiles/:id", (req, res) => {
+  if (!ServerEnv.selfHostedMode()) {
+    return res.status(404).json({ error: "Not enabled" });
+  }
+  const profile = profileStore.get(req.params.id);
+  if (!profile) {
+    return res.status(404).json({ error: "Profile not found" });
+  }
+  res.json({ profile });
+});
+
+app.post("/api/profiles", (req, res) => {
+  if (!ServerEnv.selfHostedMode()) {
+    return res.status(404).json({ error: "Not enabled" });
+  }
+  const name = typeof req.body?.name === "string" ? req.body.name : "";
+  const result = profileStore.create(name);
+  if (!result.ok) {
+    return res
+      .status(result.error === "name_taken" ? 409 : 400)
+      .json({ error: result.error });
+  }
+  res.status(201).json({ profile: result.profile });
+});
+
+app.patch("/api/profiles/:id", (req, res) => {
+  if (!ServerEnv.selfHostedMode()) {
+    return res.status(404).json({ error: "Not enabled" });
+  }
+  const name = typeof req.body?.name === "string" ? req.body.name : "";
+  const result = profileStore.rename(req.params.id, name);
+  if (!result.ok) {
+    const status =
+      result.error === "not_found"
+        ? 404
+        : result.error === "name_taken"
+          ? 409
+          : 400;
+    return res.status(status).json({ error: result.error });
+  }
+  res.json({ profile: result.profile });
+});
+
+app.post("/api/profiles/:id/xp", (req, res) => {
+  if (!ServerEnv.selfHostedMode()) {
+    return res.status(404).json({ error: "Not enabled" });
+  }
+  const won = Boolean(req.body?.won);
+  const durationSec =
+    typeof req.body?.durationSec === "number" &&
+    Number.isFinite(req.body.durationSec)
+      ? req.body.durationSec
+      : 0;
+  const result = profileStore.awardXp(req.params.id, { won, durationSec });
+  if (!result.ok) {
+    return res.status(404).json({ error: result.error });
+  }
+  res.json({
+    profile: result.profile,
+    xpGained: result.xpGained,
+    leveledUp: result.leveledUp,
+  });
+});
+
+app.delete("/api/profiles/:id", (req, res) => {
+  if (!ServerEnv.selfHostedMode()) {
+    return res.status(404).json({ error: "Not enabled" });
+  }
+  if (!profileStore.remove(req.params.id)) {
+    return res.status(404).json({ error: "Profile not found" });
+  }
+  res.json({ ok: true });
 });
 
 // Start the master process

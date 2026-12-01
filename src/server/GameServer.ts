@@ -385,6 +385,7 @@ export class GameServer {
   // away: its host still starts it.
   private markFullIfAutoStarting(): void {
     if (
+      !this.listing.hasNoAutoStart() &&
       (this.creatorPersistentID === undefined || this.isListed()) &&
       this.playerCount() >= (this.gameConfig.maxPlayers ?? Infinity)
     ) {
@@ -424,6 +425,7 @@ export class GameServer {
     const denied = authorizeIntent(intent, actor, {
       isPublic: this.isPublic(),
       isListed: this.isListed(),
+      openCustomLobby: this.listing.hasNoAutoStart(),
       isQueued: this.listing.isQueued(),
       hasStarted: this.hasStarted(),
     });
@@ -883,7 +885,7 @@ export class GameServer {
     // joined it from the lobby browser keep their game.
     if (
       !this.isPublic() &&
-      !this.isListed() &&
+      (!this.isListed() || this.listing.hasNoAutoStart()) &&
       client.persistentID === this.creatorPersistentID
     ) {
       this.log.info("Host left, closing lobby", {
@@ -1761,10 +1763,14 @@ export class GameServer {
   // filled.
   public setListed(
     listed: boolean,
-    options: { autoStartMs?: number; maxPlayers?: number } = {},
+    options: {
+      autoStartMs?: number;
+      maxPlayers?: number;
+      noAutoStart?: boolean;
+    } = {},
   ): void {
     const wasListed = this.listing.isListed();
-    this.listing.setListed(listed, options.autoStartMs);
+    this.listing.setListed(listed, options.autoStartMs, options.noAutoStart);
     // Only on the transition: relisting must not change the cap players
     // joined under.
     if (listed && !wasListed) {
@@ -2229,6 +2235,34 @@ export class GameServer {
         statsAgreed,
       ),
     );
+
+    if (ServerEnv.selfHostedMode() && turns.length >= 10) {
+      const durationSec = Math.max(
+        0,
+        Math.round((endTime - (this._startTime ?? endTime)) / 1000),
+      );
+      const w = winner?.winner;
+      const winningClientIds = new Set<string>(
+        w === undefined
+          ? []
+          : w[0] === "player"
+            ? w.slice(1)
+            : w[0] === "team"
+              ? w.slice(2)
+              : [],
+      );
+      const baseUrl = `http://127.0.0.1:${ServerEnv.masterPort()}/api/profiles`;
+      for (const pr of playerRecords) {
+        if (!pr.persistentID) continue;
+        const won = winningClientIds.has(pr.clientID);
+        void fetch(`${baseUrl}/${encodeURIComponent(pr.persistentID)}/xp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ won, durationSec }),
+          signal: AbortSignal.timeout(1500),
+        }).catch(() => {});
+      }
+    }
   }
 
   // A player reporting another. The API resolves both clientIDs through this

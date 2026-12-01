@@ -101,6 +101,7 @@ export async function renderHtmlContent(
       ServerEnv.faroCollectorUrl() === undefined
         ? undefined
         : JSON.stringify(ServerEnv.faroCollectorUrl()),
+    selfHostedMode: ServerEnv.selfHostedMode() ? true : undefined,
     manifestHref: buildAssetUrl("manifest.json", assetManifest, cdnBase),
     faviconHref: buildAssetUrl("images/Favicon.svg", assetManifest, cdnBase),
     appleTouchIconHref: buildAssetUrl(

@@ -21,6 +21,7 @@ export interface IntentOutcome {
 export interface IntentGameState {
   isPublic: boolean;
   isListed: boolean;
+  openCustomLobby?: boolean;
   isQueued: boolean;
   hasStarted: boolean;
 }
@@ -55,7 +56,7 @@ export function authorizeIntent(
       // the host kick them is a griefing vector. Admins keep the power for
       // moderation. The listed flag survives game start on purpose, so a
       // publicly recruited game stays kick-free like a real public game.
-      if (game.isListed && !actor.isAdmin) {
+      if (game.isListed && !game.openCustomLobby && !actor.isAdmin) {
         return {
           status: 403,
           error: "the host cannot kick players in a publicly listed lobby",
@@ -82,7 +83,7 @@ export function authorizeIntent(
       // Players joined a listed lobby for the settings it was advertised
       // with, so the host can't change them afterwards. The admin bot still
       // manages the lobbies it lists.
-      if (game.isListed && !actor.isAdminBot) {
+      if (game.isListed && !game.openCustomLobby && !actor.isAdminBot) {
         return {
           status: 409,
           error: "cannot change the config of a publicly listed lobby",
@@ -92,7 +93,11 @@ export function authorizeIntent(
       // recruited from the lobby browser. Listing is likewise rejected
       // while cheats are on (Worker's listing endpoint), so a listed
       // lobby can never have them.
-      if (game.isListed && hostCheatsEnabled(intent.config.hostCheats)) {
+      if (
+        game.isListed &&
+        !game.openCustomLobby &&
+        hostCheatsEnabled(intent.config.hostCheats)
+      ) {
         return {
           status: 409,
           error: "cannot enable host cheats in a publicly listed lobby",
@@ -101,7 +106,11 @@ export function authorizeIntent(
       // Likewise a join whitelist: a listed lobby must stay joinable by
       // anyone who finds it, and listing is permanent, so the whitelist is
       // rejected rather than delisting the lobby.
-      if (game.isListed && (intent.config.allowedPublicIds?.length ?? 0) > 0) {
+      if (
+        game.isListed &&
+        !game.openCustomLobby &&
+        (intent.config.allowedPublicIds?.length ?? 0) > 0
+      ) {
         return {
           status: 409,
           error: "cannot enable a join whitelist in a publicly listed lobby",
